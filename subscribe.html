@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Barter Green — Nature Trade Plus</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+
+<style>
+:root{ --ink:#0e2016; --bg:#f3fbff; --surface:#ffffff; --edge:#d9ecf2; --accent:#2E8F2E; --accent-d:#1F7621; --shadow:0 6px 24px rgba(0,0,0,.06);}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif;line-height:1.5}
+a{color:var(--accent);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+header{height:64px;background:var(--surface);border-bottom:1px solid var(--edge);box-shadow:var(--shadow);position:sticky;top:0;z-index:10}
+.nav{max-width:1200px;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+.brand .wordmark{height:32px;width:auto;display:block}
+@media (max-width:480px){.brand .wordmark{height:28px}}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chip{padding:8px 12px;border-radius:8px;color:var(--accent)}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;font-weight:600;transition:.18s}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-d)}
+.btn.outline{background:#fff;color:var(--accent)} .btn.outline:hover{background:#ebf8ef}
+.container{max-width:800px;margin:0 auto;padding:40px 20px}
+.card{background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);padding:24px}
+h1{margin:0 0 10px;font-family:Montserrat,Inter;font-weight:800}
+.note{font-size:14px;color:#1a7a3b}
+.badge{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:999px;padding:6px 10px;font-size:13px}
+.badge.success{background:#e8f6e5;color:#144c0d;border-color:#cde9c7}
+.badge.warn{background:#fff4e5;color:#6b3f00;border-color:#ffe0b3}
+.err{color:#8b0000;font-size:14px;margin-top:8px}
+.hidden{display:none}
+</style>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script>
+// Supabase client (public anon key on frontend is expected)
+const sb = supabase.createClient(
+  "https://cldlhsgfrwozpdpecozl.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsZGxoc2dmcndvenBkcGVjb3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzk2ODgsImV4cCI6MjA3Njc1NTY4OH0.u30JeD7hIbNg-3QPmkEuqSH9GLyZOLMOA8uY0BgFv0w"
+);
+
+let ME = null;
+
+async function headerAuth(){
+  const {data:{session}} = await sb.auth.getSession();
+  const nav = document.getElementById('navLinks');
+  if(!session){ location.href='login.html'; return; }
+  ME = session.user.id;
+
+  document.getElementById('loginBtn')?.remove(); document.getElementById('signupBtn')?.remove();
+  const who=document.createElement('span'); who.className='chip'; who.textContent=`Hi, ${session.user.email.split("@")[0]}`;
+  const out=document.createElement('a'); out.href="#"; out.className='btn outline'; out.textContent='Log out';
+  out.onclick=async(e)=>{e.preventDefault();await sb.auth.signOut();location.href='index.html'};
+  nav.appendChild(who); nav.appendChild(out);
+}
+
+async function loadStatus(){
+  const {data:p} = await sb.from('profiles').select('premium').eq('id', ME).maybeSingle();
+  const on = !!p?.premium;
+  document.getElementById('status').innerHTML = on
+    ? '<span class="badge success">Nature Trade Plus is ACTIVE</span>'
+    : '<span class="badge warn">You are on the free plan</span>';
+  document.getElementById('startWrap').classList.toggle('hidden', on);
+  document.getElementById('manageWrap').classList.toggle('hidden', !on);
+}
+
+async function startCheckout(){
+  const {data:{session}} = await sb.auth.getSession();
+  const token = session?.access_token;
+  if(!token){ location.href='login.html'; return; }
+
+  const res = await fetch('/functions/v1/create-checkout-session', {
+    method: 'POST',
+    headers: {
+      'Content-Type':'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({
+      user_id: session.user.id,
+      email: session.user.email
+      // success_url/cancel_url are set in the Edge Function secrets
+    })
+  });
+  if(!res.ok){
+    document.getElementById('err').textContent = 'Could not start checkout.';
+    return;
+  }
+  const j = await res.json();
+  if(j.url){ location.href = j.url; }
+  else { document.getElementById('err').textContent = 'No checkout URL returned.'; }
+}
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  await headerAuth();
+  await loadStatus();
+
+  // If we came back from Stripe with ?status=
+  const params = new URLSearchParams(location.search);
+  const s = params.get('status');
+  if(s === 'success'){
+    // Webhook will flip premium shortly
+    const badge = document.getElementById('status');
+    badge.innerHTML = '<span class="badge success">Payment received — activating…</span>';
+    setTimeout(loadStatus, 1500);
+  } else if(s === 'cancel'){
+    document.getElementById('err').textContent = 'Checkout canceled.';
+  }
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">
+      <img src="logo.png" alt="Barter Green logo" class="logo">
+      <img src="name.png" alt="Barter Green" class="wordmark" width="1000" height="200" decoding="async">
+    </div>
+    <div class="links" id="navLinks">
+      <a class="chip" href="index.html">Home</a><a class="chip" href="shop.html">Shop</a>
+      <a class="chip" href="profile.html">Profile</a><a class="chip" href="offers.html">Offers</a>
+      <a class="chip" href="chats.html">Chats</a>
+      <a class="btn primary" href="list-item.html" style="color:#fff">List an Item</a>
+      <a class="btn outline" id="loginBtn" href="login.html">Log in</a>
+      <a class="btn primary" id="signupBtn" href="signup.html" style="color:#fff">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="card">
+    <h1>Nature Trade Plus</h1>
+    <p>Keep listings active beyond 7 days and make <strong>multi-item offers</strong> — perfect for sustainable decluttering.</p>
+    <ul>
+      <li>Unlimited listing duration (no 7-day expiry)</li>
+      <li>Multi-item offers enabled</li>
+      <li>$1.99 / month</li>
+    </ul>
+
+    <div id="status" style="margin:10px 0"></div>
+
+    <div id="startWrap">
+      <button class="btn primary" onclick="startCheckout()" style="color:#fff">Start Nature Trade Plus — $1.99/mo</button>
+      <p class="note" style="margin-top:10px">You’ll be redirected to a secure Stripe checkout.</p>
+      <div id="err" class="err"></div>
+    </div>
+
+    <div id="manageWrap" class="hidden">
+      <p class="note">You’re already on Plus. You can cancel from your Stripe email receipt/portal; we’ll switch you back to free automatically.</p>
+      <a class="btn outline" href="profile.html">Back to Profile</a>
+    </div>
+  </div>
+</main>
+</body>
+</html>

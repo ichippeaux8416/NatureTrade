@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>BarterHub — Trade Agreement</title>
+<style>
+:root{--bg:#f1f5f9;--ink:#0f172a;--muted:#64748b;--accent:#0ea5e9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter, ui-sans-serif, system-ui, Segoe UI, Roboto, Helvetica, Arial}
+.paper{max-width:800px;margin:30px auto;background:white;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 10px 40px rgba(2,6,23,.08)}
+.pad{padding:26px}h1{margin:0 0 6px}.muted{color:var(--muted)}
+.box{border:1px dashed #cbd5e1;border-radius:10px;padding:14px;margin:10px 0;background:#f8fafc}
+.bar{display:flex;justify-content:space-between;gap:10px;align-items:center}
+button{padding:10px 12px;border-radius:10px;background:var(--accent);color:white;border:0;cursor:pointer}
+@media print {button{display:none} .paper{box-shadow:none;border:0;margin:0}}
+/* Link style here too */
+a, a:visited{color:#000;font-weight:700;text-decoration:underline}
+</style>
+</head>
+<body>
+  <div class="paper"><div class="pad">
+    <div class="bar">
+      <div><h1>Mutual Barter Agreement</h1><div class="muted">Exact addresses are intentionally omitted.</div></div>
+      <button onclick="window.print()">Print</button>
+    </div>
+    <div id="content" class="box"></div>
+    <h3>Signatures</h3>
+    <div class="box">
+      <p>Person A (Owner of Item A): _______________________ Date: ____________</p>
+      <p>Person B (Owner of Item B): _______________________ Date: ____________</p>
+    </div>
+    <p class="muted" style="font-size:13px">For safety, meet in public places and verify items before exchanging.</p>
+  </div></div>
+<script>
+const DB={get me(){return JSON.parse(localStorage.getItem('bh_data')||'{"users":[],"items":[],"offers":[]}')}};
+function getParam(k){const u=new URL(location.href);return u.searchParams.get(k)}
+function fmt(dt){return new Date(dt).toLocaleString()}
+function render(){const id=getParam('offer');const offer=DB.me.offers.find(o=>o.id===id); if(!offer){document.querySelector('#content').innerHTML='<p>Offer not found.</p>';return}
+ const want=DB.me.items.find(i=>i.id===offer.wantId)||{}; const give=DB.me.items.find(i=>i.id===offer.offerId)||{};
+ const aOwner=offer.to; const bOwner=offer.from; const city=want.city||give.city||'[city]'; const state=want.state||give.state||'';
+ const agreementId=(offer.agreement&&offer.agreement.id)||id;
+ document.querySelector('#content').innerHTML=`
+  <p><strong>Agreement ID:</strong> ${agreementId}</p>
+  <p><strong>Date:</strong> ${fmt(offer.agreement?offer.agreement.createdAt:offer.createdAt)}</p>
+  <p><strong>Location:</strong> ${city}, ${state}</p>
+  <p>Person A (<strong>${aOwner}</strong>) agrees to barter Item A: <em>${want.title||'[Item A]'}</em>.</p>
+  <p>Person B (<strong>${bOwner}</strong>) agrees to barter Item B: <em>${give.title||'[Item B]'}</em>.</p>
+  <p>Both parties agree this is a swap of Item A for Item B with no additional payment through this site.</p>`}
+render();
+</script>
+</body>
+</html>

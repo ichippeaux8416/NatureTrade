@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Barter Green — Trade locally, save the planet</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet" />
+
+<style>
+:root{ --ink:#0e2016; --bg:#f3fbff; --surface:#ffffff; --edge:#d9ecf2; --accent:#2e8f2e; --accent-d:#1f7621; --shadow:0 6px 24px rgba(0,0,0,.06); }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter, ui-sans-serif, system-ui, Segoe UI, Roboto, Helvetica, Arial;line-height:1.5}
+a{color:var(--accent);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+header{height:64px;background:var(--surface);border-bottom:1px solid var(--edge);box-shadow:var(--shadow);position:sticky;top:0;z-index:10}
+.nav{max-width:1200px;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+.brand .wordmark{height:32px;width:auto;display:block}
+@media (max-width:480px){.brand .wordmark{height:28px}}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav .links a{font-weight:700}
+.chip{padding:8px 12px;border-radius:8px;color:var(--accent)}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;font-weight:600;transition:.18s}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-d)}
+.btn.outline{background:#fff;color:var(--accent)} .btn.outline:hover{background:#ebf8ef}
+.container{max-width:1200px;margin:0 auto;padding:40px 20px}
+.card{background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);padding:40px 28px}
+h1{margin:0 0 10px;font-weight:800;font-family:Montserrat, Inter, ui-sans-serif;color:var(--ink)}
+.card > p{font-size:1.1rem;color:#0e2016d9;margin:0 0 24px;line-height:1.6;font-weight:500}
+h2{margin:0 0 8px;font-weight:700}
+label{display:block;margin:8px 0 6px}
+input{width:100%;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;font:500 16px/1.35 Inter;color:var(--ink)}
+input::placeholder{color:#325d3f}
+.grid{display:grid;gap:16px;grid-template-columns:1fr 1fr} @media (max-width:800px){.grid{grid-template-columns:1fr}}
+.note{font-size:14px;color:#1a7a3b}
+.gallery{display:grid;grid-template-columns:repeat(3, 1fr);gap:16px;margin-top:18px}
+@media (max-width:1000px){.gallery{grid-template-columns:repeat(2, 1fr)}}
+@media (max-width:640px){.gallery{grid-template-columns:1fr}}
+.cardLink{display:block;border:1px solid var(--edge);border-radius:14px;overflow:hidden;background:#fff}
+.cardLink .img{height:160px;background:#ecf9f0 center/cover no-repeat;border-bottom:1px solid var(--edge)}
+.cardLink .meta{padding:10px 12px}
+.meta2{color:var(--accent);font-size:13px}
+
+/* ▼ NEW: Suggestion dropdown (same style as signup/profile) */
+.suggest-wrap{position:relative}
+.suggest{position:absolute;z-index:20;left:0;right:0;top:100%;background:#fff;border:1px solid var(--edge);border-radius:10px;margin-top:6px;box-shadow:var(--shadow);max-height:280px;overflow:auto;display:none}
+.suggest.show{display:block}
+.suggest-item{padding:12px 14px;cursor:pointer}
+.suggest-item:hover{background:#f1faf4}
+.suggest-empty{padding:10px 14px;color:#567a5f;font-size:14px}
+</style>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient(
+ "https://cldlhsgfrwozpdpecozl.supabase.co",
+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsZGxoc2dmcndvenBkcGVjb3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzk2ODgsImV4cCI6MjA3Njc1NTY4OH0.u30JeD7hIbNg-3QPmkEuqSH9GLyZOLMOA8uY0BgFv0w"
+);
+
+/* ---------- Header auth (unchanged) ---------- */
+async function renderHeaderAuth() {
+  const { data: { session } } = await sb.auth.getSession();
+  const nav = document.getElementById("navLinks");
+  if (session) {
+    document.getElementById("loginBtn")?.remove();
+    document.getElementById("signupBtn")?.remove();
+    const who = document.createElement("span"); who.className = "chip"; who.textContent = `Hi, ${session.user.email.split("@")[0]}`;
+    const out = document.createElement("a"); out.className = "btn outline"; out.textContent = "Log out";
+    out.onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(); location.reload(); };
+    nav.appendChild(who); nav.appendChild(out);
+  }
+}
+
+/* ---------- Cover resolver (unchanged) ---------- */
+async function resolveCoverUrl(it){
+  if(it.image_url) return it.image_url;
+  try {
+    const { data: list, error } = await sb
+      .storage.from('item-images')
+      .list(`items/${it.id}/`, { limit: 1, sortBy: { column: 'name', order: 'asc' } });
+    if (!error && list && list.length) {
+      const key = `items/${it.id}/${list[0].name}`;
+      const url = sb.storage.from('item-images').getPublicUrl(key).data.publicUrl;
+      // Best-effort cache; ignore failures due to RLS
+      sb.from('items').update({ image_url: url }).eq('id', it.id).eq('owner', it.owner).then(()=>{}).catch(()=>{});
+      return url;
+    }
+  } catch(e){ console.warn('cover resolve failed', e); }
+  return '';
+}
+
+/* ---------- Recent items (unchanged) ---------- */
+async function randomItems() {
+  const { data } = await sb
+    .from("items")
+    .select("id,title,cat,cond,city,state,image_url,status,owner")
+    .eq("status", "active")
+    .order("id", { ascending: false })
+    .limit(6);
+
+  const { data: { session } } = await sb.auth.getSession();
+  const uid = session?.user?.id;
+
+  const g = document.getElementById("gallery");
+  g.innerHTML = "";
+  (data || [])
+    .filter((it) => it.owner !== uid)
+    .forEach(async (it) => {
+      const a = document.createElement("a");
+      a.href = "item.html?id=" + it.id;
+      a.className = "cardLink";
+      a.innerHTML = `<div class="img"></div>
+        <div class="meta"><div style="font-weight:600">${it.title}</div>
+        <div class="meta2">${it.cat || "—"} • ${it.city || ""}</div></div>`;
+      g.appendChild(a);
+
+      const imgDiv = a.querySelector('.img');
+      const url = it.image_url || await resolveCoverUrl(it);
+      if(url) imgDiv.style.backgroundImage = `url('${url}')`;
+    });
+}
+
+/* ---------- Navigate to shop (unchanged) ---------- */
+function goShop() {
+  const city = encodeURIComponent(document.getElementById("city").value.trim());
+  const state = encodeURIComponent(document.getElementById("state").value.trim());
+  const q = [];
+  if (city) q.push(`city=${city}`);
+  if (state) q.push(`state=${state}`);
+  const qs = q.length ? `?${q.join("&")}` : "";
+  location.href = `shop.html${qs}`;
+}
+
+/* ===================================================================== */
+/* NEW: Mapbox city + state autocomplete (same UX as signup/profile)     */
+/* ===================================================================== */
+const MAPBOX_TOKEN = "pk.eyJ1IjoiaWFuY2hpcHBlYXV4IiwiYSI6ImNtZjh4c2ludzE3bTgybHBuMW9zZDJlbGUifQ.6PJwhatW5qbIjERKw9utkQ";
+
+function debounce(fn, ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), ms); }; }
+
+function featureToCityState(f){
+  // f can be a "place" (city) or "region" (state)
+  let city = '';
+  let state = '';
+  if(f.place_type?.includes('place')) {
+    city = f.text || '';
+  }
+  // Pull state from context or from region feature itself
+  if(f.place_type?.includes('region')) {
+    state = (f.properties?.short_code || '').replace('US-','').toUpperCase() || (f.text || '');
+  } else if (Array.isArray(f.context)) {
+    for (const c of f.context) {
+      if (c.id?.startsWith('region')) {
+        state = (c.short_code || '').replace('US-','').toUpperCase() || (c.text || '');
+        break;
+      }
+    }
+  }
+  return { city, state, label: f.place_name || '' };
+}
+
+async function searchCities(q){
+  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?types=place,locality&country=us&limit=8&access_token=${MAPBOX_TOKEN}`;
+  const r = await fetch(url); return r.json();
+}
+async function searchStates(q){
+  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?types=region&country=us&limit=8&access_token=${MAPBOX_TOKEN}`;
+  const r = await fetch(url); return r.json();
+}
+
+function attachCityStateAutocomplete(){
+  const cityInput = document.getElementById('city');
+  const cityList  = document.getElementById('citySuggest');
+  const stateInput= document.getElementById('state');
+  const stateList = document.getElementById('stateSuggest');
+  const wrapMain  = document.querySelector('main');
+
+  const renderList = (el, items) => {
+    el.innerHTML = '';
+    if(!items.length){
+      el.innerHTML = '<div class="suggest-empty">No matches</div>';
+    } else {
+      items.forEach((f)=>{
+        const { city, state, label } = featureToCityState(f);
+        const div = document.createElement('div');
+        div.className = 'suggest-item';
+        // For states, try to surface the abbreviation prominently
+        const isRegion = f.place_type?.includes('region');
+        const abbr = (f.properties?.short_code || '').replace('US-','').toUpperCase();
+        div.textContent = isRegion && abbr ? `${label} (${abbr})` : label;
+        div.addEventListener('click', ()=>{
+          if(isRegion){
+            stateInput.value = abbr || (state || f.text || '');
+          } else {
+            cityInput.value  = city || f.text || '';
+            // Also fill state if present
+            if(state) stateInput.value = state;
+          }
+          el.classList.remove('show');
+        });
+        el.appendChild(div);
+      });
+    }
+    el.classList.add('show');
+  };
+
+  const onCityInput = debounce(async ()=>{
+    const q = cityInput.value.trim();
+    if(!q){ cityList.classList.remove('show'); return; }
+    try{
+      const j = await searchCities(q);
+      renderList(cityList, j.features || []);
+    }catch{ renderList(cityList, []); }
+  }, 250);
+
+  const onStateInput = debounce(async ()=>{
+    const q = stateInput.value.trim();
+    if(!q){ stateList.classList.remove('show'); return; }
+    try{
+      const j = await searchStates(q);
+      renderList(stateList, j.features || []);
+    }catch{ renderList(stateList, []); }
+  }, 250);
+
+  cityInput.addEventListener('input', onCityInput);
+  cityInput.addEventListener('focus', onCityInput);
+  stateInput.addEventListener('input', onStateInput);
+  stateInput.addEventListener('focus', onStateInput);
+
+  // Click-away to close
+  document.addEventListener('click', (e)=>{
+    const cityWrap  = document.getElementById('cityWrap');
+    const stateWrap = document.getElementById('stateWrap');
+    if(!cityWrap.contains(e.target))  cityList.classList.remove('show');
+    if(!stateWrap.contains(e.target)) stateList.classList.remove('show');
+  });
+}
+
+/* ---------- Init ---------- */
+document.addEventListener("DOMContentLoaded", async () => {
+  await renderHeaderAuth();
+  attachCityStateAutocomplete(); // NEW
+  await randomItems();
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">
+      <img src="logo.png" alt="Barter Green logo" class="logo" />
+      <img src="name.png" alt="Barter Green" class="wordmark" width="1000" height="200" decoding="async" />
+    </div>
+    <div class="links" id="navLinks">
+      <a class="chip" href="index.html">Home</a>
+      <a class="chip" href="shop.html">Shop</a>
+      <a class="chip" href="profile.html">Profile</a>
+      <a class="chip" href="offers.html">Offers</a>
+      <a class="chip" href="chats.html">Chats</a>
+      <a class="btn primary" href="list-item.html" style="color:#fff">List an Item</a>
+      <a class="btn outline" id="loginBtn" href="login.html">Log in</a>
+      <a class="btn primary" id="signupBtn" href="signup.html" style="color:#fff">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="card">
+    <h1>Trade locally. Cut waste. Go green.</h1>
+    <p>Reduce CO₂ and landfill waste by swapping nearby instead of shipping across the country.</p>
+
+    <div class="grid" style="margin-top:18px">
+      <div id="cityWrap" class="suggest-wrap">
+        <label for="city">City</label>
+        <input id="city" placeholder="City" autocomplete="off" />
+        <div id="citySuggest" class="suggest"></div>
+      </div>
+      <div id="stateWrap" class="suggest-wrap">
+        <label for="state">State/Province</label>
+        <input id="state" placeholder="State" autocomplete="off" />
+        <div id="stateSuggest" class="suggest"></div>
+      </div>
+    </div>
+
+    <button class="btn primary" style="margin-top:16px;width:100%" onclick="goShop()">Search Nearby</button>
+    <p class="note" style="margin-top:10px">Browse without an account, but you’ll need one to list or trade.</p>
+  </div>
+
+  <h2 style="margin-top:34px">Explore recent items</h2>
+  <div id="gallery" class="gallery"></div>
+</main>
+</body>
+</html>

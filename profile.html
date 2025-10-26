@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Barter Green — Your Profile</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --ink:#0e2016; --bg:#f3fbff; --surface:#ffffff; --edge:#d9ecf2;
+  --accent:#2E8F2E; --accent-d:#1F7621; --shadow:0 6px 24px rgba(0,0,0,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif;line-height:1.5}
+a{color:var(--accent);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+
+/* Header (match index/sign-up) */
+header{height:64px;background:var(--surface);border-bottom:1px solid var(--edge);box-shadow:var(--shadow);position:sticky;top:0;z-index:10}
+.nav{max-width:1200px;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+.brand .wordmark{height:32px;width:auto;display:block}
+@media (max-width:480px){.brand .wordmark{height:28px}}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav .links a{font-weight:700}
+.chip{padding:8px 12px;border-radius:8px;color:var(--accent)}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;font-weight:600;transition:.18s}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-d)}
+.btn.outline{background:#fff;color:var(--accent)} .btn.outline:hover{background:#ebf8ef}
+
+.container{max-width:1200px;margin:0 auto;padding:40px 20px}
+.card{background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);padding:24px}
+h1{margin:0 0 10px;font-family:Montserrat,Inter;font-weight:800}
+h2{margin:0 0 8px;font-weight:700}
+label{display:block;margin:8px 0 6px}
+input{width:100%;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;font:500 16px/1.35 Inter}
+input::placeholder{color:#365f49}
+.grid{display:grid;gap:12px}
+.cols-2{grid-template-columns:1fr 1fr}
+@media(max-width:900px){.cols-2{grid-template-columns:1fr}}
+.note{font-size:13px;color:#1a7a3b}
+.badge{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:999px;padding:6px 10px;font-size:13px}
+.success{color:#145b24;background:#e8f6eb;border-color:#cfead9}
+.warn{color:#6b3f00;background:#fff4e5;border-color:#ffe0b3}
+.hidden{display:none}
+
+/* Items grid */
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:1100px){.gallery{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.gallery{grid-template-columns:1fr}}
+.cardLink{border:1px solid var(--edge);border-radius:14px;overflow:hidden;background:#fff;position:relative}
+.cardLink .img{height:160px;background:#ecf9f0 center/cover no-repeat;border-bottom:1px solid var(--edge)}
+.cardLink .meta{padding:10px 12px}
+.meta2{color:var(--accent);font-size:13px}
+.itemActions{position:absolute;top:8px;right:8px;display:flex;gap:8px}
+.smallBtn{font:600 12px/1.2 Inter;border-radius:999px;padding:6px 10px;border:1px solid var(--edge);background:#fff;color:#111;cursor:pointer}
+.smallBtn.danger{border-color:#ffb3b3;background:#fff0f0;color:#6b0000}
+
+/* Suggestions dropdown */
+.suggest-wrap{position:relative}
+.suggest{position:absolute;z-index:20;left:0;right:0;top:100%;background:#fff;border:1px solid var(--edge);border-radius:10px;margin-top:6px;box-shadow:var(--shadow);max-height:280px;overflow:auto;display:none}
+.suggest.show{display:block}
+.suggest-item{padding:12px 14px;cursor:pointer}
+.suggest-item:hover{background:#f1faf4}
+.suggest-empty{padding:10px 14px;color:#567a5f;font-size:14px}
+
+/* PLUS card bits */
+.actions-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.err{color:#8b0000;font-size:14px;margin-top:8px}
+.ok{color:#145b24;font-size:14px;margin-top:8px}
+</style>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient(
+ "https://cldlhsgfrwozpdpecozl.supabase.co",
+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsZGxoc2dmcndvenBkcGVjb3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzk2ODgsImV4cCI6MjA3Njc1NTY4OH0.u30JeD7hIbNg-3QPmkEuqSH9GLyZOLMOA8uY0BgFv0w"
+);
+const MAPBOX_TOKEN = "pk.eyJ1IjoiaWFuY2hpcHBlYXV4IiwiYSI6ImNtZjh4c2ludzE3bTgybHBuMW9zZDJlbGUifQ.6PJwhatW5qbIjERKw9utkQ";
+
+let SESSION=null;
+
+async function renderHeaderAuth(){
+  const {data:{session}}=await sb.auth.getSession();
+  SESSION=session;
+  const nav=document.getElementById('navLinks');
+  if(session){
+    document.getElementById('loginBtn')?.remove();
+    document.getElementById('signupBtn')?.remove();
+    const who=document.createElement('span'); who.className='chip'; who.textContent=`Hi, ${session.user.email.split("@")[0]}`;
+    const out=document.createElement('a'); out.className='btn outline'; out.textContent='Log out';
+    out.onclick=async(e)=>{e.preventDefault(); await sb.auth.signOut(); location.href='index.html';};
+    nav.appendChild(who); nav.appendChild(out);
+  } else {
+    document.getElementById('gate').innerHTML = `<div class="card"><p>Please <a href="login.html">log in</a> to view your profile.</p></div>`;
+    document.getElementById('infoCard').classList.add('hidden');
+    document.getElementById('plusCard').classList.add('hidden');
+    document.getElementById('itemsCard').classList.add('hidden');
+  }
+  return session;
+}
+
+/* ---- Mapbox autocomplete (US-only) ---- */
+let biasLngLat=null;
+function debounce(fn, ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), ms); }; }
+function featureToAddress(f){
+  const num=f.address || (f.properties && f.properties.address) || '';
+  const street=f.text || (f.properties && f.properties.street) || '';
+  const line1=[num,street].filter(Boolean).join(' ');
+  let city='', state='';
+  (f.context||[]).forEach(c=>{
+    if(c.id.startsWith('place')) city = city || c.text;
+    if(c.id.startsWith('locality') && !city) city = c.text;
+    if(c.id.startsWith('region')) state = (c.short_code||'').replace('US-','').toUpperCase() || c.text;
+  });
+  return { line1, city, state, lat:f.center?.[1], lng:f.center?.[0], full:f.place_name };
+}
+async function geocodeCityStateBias(){
+  const city=document.getElementById('city').value.trim();
+  const state=document.getElementById('state').value.trim();
+  if(!city && !state){ biasLngLat=null; return; }
+  const q=encodeURIComponent([city,state,'USA'].filter(Boolean).join(', '));
+  const url=`https://api.mapbox.com/geocoding/v5/mapbox.places/${q}.json?limit=1&types=place,region&country=us&access_token=${MAPBOX_TOKEN}`;
+  try{ const r=await fetch(url); const j=await r.json(); if(j.features && j.features[0]) biasLngLat=j.features[0].center; }catch{}
+}
+async function searchAddresses(q){
+  const enc=encodeURIComponent(q);
+  let url=`https://api.mapbox.com/geocoding/v5/mapbox.places/${enc}.json?autocomplete=true&types=address&country=us&limit=8&access_token=${MAPBOX_TOKEN}`;
+  if(biasLngLat) url += `&proximity=${biasLngLat[0]},${biasLngLat[1]}`;
+  const r=await fetch(url); return r.json();
+}
+function attachMapboxAutocomplete(){
+  const wrap=document.querySelector('.suggest-wrap');
+  const input=document.getElementById('address');
+  const list=document.getElementById('suggest');
+
+  const render=(items)=>{
+    list.innerHTML='';
+    if(!items.length){ list.innerHTML='<div class="suggest-empty">No matching addresses</div>'; }
+    else {
+      items.forEach(f=>{
+        const div=document.createElement('div'); div.className='suggest-item';
+        div.textContent=f.place_name;
+        div.addEventListener('click', ()=> selectFeature(f));
+        list.appendChild(div);
+      });
+    }
+    list.classList.add('show');
+  };
+
+  const selectFeature=(f)=>{
+    const a=featureToAddress(f);
+    input.value=a.line1 || a.full || '';
+    document.getElementById('city').value  = a.city  || '';
+    document.getElementById('state').value = a.state || '';
+    document.getElementById('lat').value   = a.lat   ?? '';
+    document.getElementById('lng').value   = a.lng   ?? '';
+    list.classList.remove('show');
+  };
+
+  const onInput=debounce(async ()=>{
+    const q=input.value.trim();
+    if(!q){ list.classList.remove('show'); return; }
+    await geocodeCityStateBias();
+    try{ const j=await searchAddresses(q); render((j.features||[])); }catch{ render([]); }
+  }, 250);
+
+  input.addEventListener('input', onInput);
+  input.addEventListener('focus', onInput);
+  document.addEventListener('click', (e)=>{ if(!wrap.contains(e.target)) list.classList.remove('show'); });
+
+  document.getElementById('city').addEventListener('input', debounce(geocodeCityStateBias,250));
+  document.getElementById('state').addEventListener('input', debounce(geocodeCityStateBias,250));
+}
+async function geocodeFallbackIfNeeded(){
+  const address=document.getElementById('address').value.trim();
+  let city=document.getElementById('city').value.trim();
+  let state=document.getElementById('state').value.trim();
+  const lat=document.getElementById('lat').value;
+  const lng=document.getElementById('lng').value;
+  if(address && (!lat || !lng)){
+    const q=encodeURIComponent([address,city,state,'USA'].filter(Boolean).join(', '));
+    const url=`https://api.mapbox.com/geocoding/v5/mapbox.places/${q}.json?limit=1&types=address&country=us&access_token=${MAPBOX_TOKEN}`;
+    try{
+      const r=await fetch(url); const j=await r.json();
+      if(j.features && j.features[0]){
+        const a=featureToAddress(j.features[0]);
+        document.getElementById('lat').value=a.lat??'';
+        document.getElementById('lng').value=a.lng??'';
+        if(!city)  document.getElementById('city').value=a.city||'';
+        if(!state) document.getElementById('state').value=a.state||'';
+      }
+    }catch{}
+  }
+}
+
+/* Load + save profile */
+async function loadProfile(){
+  const {data:{session}}=await sb.auth.getSession(); if(!session) return;
+  const {data:prof}=await sb.from('profiles').select('id,email,name,address,city,state,lat,lng,premium').eq('id',session.user.id).maybeSingle();
+  document.getElementById('email').value=session.user.email;
+  document.getElementById('name').value=prof?.name||"";
+  document.getElementById('address').value=prof?.address||"";
+  document.getElementById('city').value=prof?.city||"";
+  document.getElementById('state').value=prof?.state||"";
+  document.getElementById('lat').value=(prof?.lat??'');
+  document.getElementById('lng').value=(prof?.lng??'');
+
+  const badge=document.getElementById('locStatus');
+  if(prof?.lat!=null && prof?.lng!=null){ badge.className='badge success'; badge.textContent='Location set for nearby results'; }
+  else { badge.className='badge warn'; badge.textContent='Add an address to enable nearby results'; }
+
+  await refreshPlusUI(!!prof?.premium);
+  await loadMyItems(session.user.id);
+}
+
+async function saveProfile(e){
+  e.preventDefault();
+  await geocodeFallbackIfNeeded();
+  const {data:{session}}=await sb.auth.getSession(); if(!session) return;
+  const payload={
+    id: session.user.id,
+    email: session.user.email,
+    name: document.getElementById('name').value.trim(),
+    address: document.getElementById('address').value.trim(),
+    city: document.getElementById('city').value.trim(),
+    state: document.getElementById('state').value.trim(),
+    lat: document.getElementById('lat').value ? Number(document.getElementById('lat').value) : null,
+    lng: document.getElementById('lng').value ? Number(document.getElementById('lng').value) : null
+  };
+  const {error}=await sb.from('profiles').upsert(payload);
+  const msg=document.getElementById('saveMsg');
+  if(error){ msg.className='badge warn'; msg.textContent='Failed to save'; }
+  else { msg.className='badge success'; msg.textContent='Saved!'; setTimeout(()=>msg.className='badge hidden',1500); }
+}
+
+/* NatureTrade Plus UI + actions */
+async function refreshPlusUI(isPremiumKnown){
+  const msg = document.getElementById('plusMsg');
+  msg.textContent = '';
+
+  let isPremium = !!isPremiumKnown;
+  if (!isPremiumKnown && SESSION?.user?.id) {
+    const { data } = await sb.from('profiles').select('premium').eq('id', SESSION.user.id).maybeSingle();
+    isPremium = !!data?.premium;
+  }
+
+  const subBtn = document.getElementById('subBtn');
+  const manageBtn = document.getElementById('manageBtn');
+  const statusEl = document.getElementById('plusStatus');
+
+  if (isPremium) {
+    statusEl.textContent = 'You have NatureTrade Plus.';
+    subBtn.style.display = 'none';
+    manageBtn.style.display = 'inline-flex';
+  } else {
+    statusEl.textContent = 'Upgrade to NatureTrade Plus: keep listings indefinitely and offer multiple items per trade.';
+    subBtn.style.display = 'inline-flex';
+    manageBtn.style.display = 'none';
+  }
+}
+
+async function subscribePlus(){
+  const msg = document.getElementById('plusMsg'); msg.textContent='';
+  try {
+    const res = await sb.functions.invoke('create-checkout-session', { body: {} });
+    if (res.error) {
+      console.error('Checkout invoke error:', res.error);
+      msg.className='err'; msg.textContent = res.error.message || 'Could not start checkout.';
+      return;
+    }
+    if (!res.data?.url) {
+      console.error('Checkout missing URL:', res);
+      msg.className='err'; msg.textContent = res.data?.error || 'No checkout URL returned.';
+      return;
+    }
+    location.href = res.data.url;
+  } catch (e) {
+    console.error('Checkout exception:', e);
+    msg.className='err'; msg.textContent = (e && e.message) ? e.message : 'Network error starting checkout.';
+  }
+}
+
+async function openPortal(){
+  const msg = document.getElementById('plusMsg'); msg.textContent='';
+  try {
+    const res = await sb.functions.invoke('create-portal-session', { body: {} });
+    if (res.error) {
+      console.error('Portal invoke error:', res.error);
+      msg.className='err'; msg.textContent = res.error.message || 'Could not open billing portal.';
+      return;
+    }
+    if (!res.data?.url) {
+      console.error('Portal missing URL:', res);
+      msg.className='err'; msg.textContent = res.data?.error || 'No portal URL returned.';
+      return;
+    }
+    location.href = res.data.url;
+  } catch (e) {
+    console.error('Portal exception:', e);
+    msg.className='err'; msg.textContent = (e && e.message) ? e.message : 'Network error opening billing portal.';
+  }
+}
+
+/* Items */
+async function loadMyItems(ownerId){
+  const mount=document.getElementById('myItems'); mount.innerHTML='Loading…';
+  const {data, error}=await sb.from('items').select('id,title,cat,cond,city,state,image_url,status').eq('owner',ownerId).order('id',{ascending:false});
+  if(error){ mount.innerHTML='Failed to load items.'; return; }
+  if(!data || data.length===0){ mount.innerHTML=`<p>You haven’t listed anything yet. Try <a href="list-item.html">listing an item</a>.</p>`; return; }
+
+  const grid=document.createElement('div'); grid.className='gallery';
+  data.forEach(it=>{
+    const tile=document.createElement('div'); tile.className='cardLink';
+    tile.innerHTML=`<a href="item.html?id=${it.id}"><div class="img" style="background-image:url('${it.image_url||""}')"></div></a>
+    <div class="itemActions">
+      ${it.status==='active' ? `<button class="smallBtn danger" onclick="deleteItem('${it.id}')">Remove</button>` : `<span class="smallBtn" title="Item is ${it.status}">Locked</span>`}
+    </div>
+    <div class="meta">
+      <div style="font-weight:600">${it.title}</div>
+      <div class="meta2">${(it.cat||"—")} • ${(it.cond||"—")} • ${(it.city||"")}</div>
+    </div>`;
+    grid.appendChild(tile);
+  });
+  mount.innerHTML=''; mount.appendChild(grid);
+}
+async function deleteItem(itemId){
+  if(!confirm('Remove this item from your profile?')) return;
+  const {data:{session}}=await sb.auth.getSession(); if(!session) return;
+  const {error}=await sb.from('items').delete().eq('id',itemId).eq('owner',session.user.id).eq('status','active');
+  if(error){ alert('Could not remove item (if reserved/traded, cancel or complete the trade first).'); return; }
+  loadMyItems(session.user.id);
+}
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  const session=await renderHeaderAuth();
+  if(session){
+    attachMapboxAutocomplete();
+    await loadProfile();
+    document.getElementById('profileForm').addEventListener('submit', saveProfile);
+    document.getElementById('subBtn').addEventListener('click', subscribePlus);
+    document.getElementById('manageBtn').addEventListener('click', openPortal);
+  }
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">
+      <img src="logo.png" alt="Barter Green logo" class="logo">
+      <img src="name.png" alt="Barter Green" class="wordmark" width="1000" height="200" decoding="async">
+    </div>
+    <div class="links" id="navLinks">
+      <a class="chip" href="index.html">Home</a>
+      <a class="chip" href="shop.html">Shop</a>
+      <a class="chip" href="profile.html">Profile</a>
+      <a class="chip" href="offers.html">Offers</a>
+      <a class="chip" href="chats.html">Chats</a>
+      <a class="btn primary" href="list-item.html" style="color:#fff">List an Item</a>
+      <a class="btn outline" id="loginBtn" href="login.html">Log in</a>
+      <a class="btn primary" id="signupBtn" href="signup.html" style="color:#fff">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div id="gate"></div>
+
+  <section id="infoCard" class="card" style="margin-bottom:16px">
+    <h1>Your information</h1>
+    <div style="display:flex;gap:10px;align-items:center;margin:6px 0 12px">
+      <span id="locStatus" class="badge">Checking…</span>
+      <span class="note">Your street address stays private until a trade is finalized.</span>
+    </div>
+    <form id="profileForm" class="grid cols-2" novalidate>
+      <div><label>Full name</label><input id="name" placeholder="Your name"></div>
+      <div><label>Email</label><input id="email" placeholder="you@example.com" readonly></div>
+      <div style="grid-column:1/-1;display:grid;gap:12px;grid-template-columns:2fr 1fr 1fr">
+        <div>
+          <label>Street address (USA)</label>
+          <div class="suggest-wrap">
+            <input id="address" placeholder="Start typing your address…" autocomplete="off">
+            <div id="suggest" class="suggest"></div>
+          </div>
+          <input type="hidden" id="lat"><input type="hidden" id="lng">
+        </div>
+        <div><label>City</label><input id="city" placeholder="City"></div>
+        <div><label>State/Province</label><input id="state" placeholder="State"></div>
+      </div>
+      <div style="grid-column:1/-1;display:flex;gap:10px;margin-top:6px">
+        <button class="btn primary" type="submit" style="color:#fff">Save changes</button>
+        <a class="btn outline" href="list-item.html">List a new item</a>
+      </div>
+      <div id="saveMsg" class="badge hidden" style="margin-top:8px"></div>
+    </form>
+  </section>
+
+  <!-- NatureTrade Plus -->
+  <section id="plusCard" class="card" style="margin-bottom:16px">
+    <h2>NatureTrade Plus</h2>
+    <p id="plusStatus" class="note">Checking your subscription…</p>
+    <div class="actions-row">
+      <button id="subBtn" class="btn primary" style="color:#fff; display:none">Subscribe — $1.99 / month</button>
+      <button id="manageBtn" class="btn outline" style="display:none">Manage subscription</button>
+    </div>
+    <div id="plusMsg" class=""></div>
+  </section>
+
+  <section id="itemsCard" class="card">
+    <h2>Your items</h2>
+    <div id="myItems" style="margin-top:8px"></div>
+  </section>
+</main>
+</body>
+</html>

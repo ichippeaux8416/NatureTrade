@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Barter Green — List an Item</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+
+<style>
+:root{ --ink:#0e2016; --bg:#f3fbff; --surface:#ffffff; --edge:#d9ecf2; --accent:#2E8F2E; --accent-d:#1F7621; --shadow:0 6px 24px rgba(0,0,0,.06); }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif;line-height:1.5}
+a{color:var(--accent);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+
+/* Header (match index/profile) */
+header{height:64px;background:var(--surface);border-bottom:1px solid var(--edge);box-shadow:var(--shadow);position:sticky;top:0;z-index:10}
+.nav{max-width:1200px;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+.brand .wordmark{height:32px;width:auto;display:block}
+@media (max-width:480px){.brand .wordmark{height:28px}}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav .links a{font-weight:700}
+.chip{padding:8px 12px;border-radius:8px;color:var(--accent)}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;font-weight:600;transition:.18s}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-d)}
+.btn.outline{background:#fff;color:var(--accent)} .btn.outline:hover{background:#ebf8ef}
+.btn[disabled]{opacity:.6;cursor:not-allowed}
+
+/* Page */
+.container{max-width:1200px;margin:0 auto;padding:40px 20px}
+.card{background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);padding:24px}
+h1{margin:0 0 10px;font-family:Montserrat,Inter;font-weight:800}
+label{display:block;margin:10px 0 6px}
+input,select,textarea{width:100%;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;font:500 16px/1.35 Inter}
+textarea{min-height:160px;resize:vertical}
+.grid{display:grid;gap:16px;grid-template-columns:1fr 1fr} @media(max-width:900px){.grid{grid-template-columns:1fr}}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.help{font-size:14px;color:#1a7a3b;margin:6px 0 14px}
+
+/* Uploader */
+.uploader{display:flex;gap:10px;align-items:center}
+.fakeInput{flex:1;border:1px dashed var(--edge);border-radius:10px;background:#ecf9f0;padding:10px 12px;color:#0e2016;display:flex;align-items:center;gap:10px}
+.fakeBtn{border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;padding:10px 14px;font-weight:600;cursor:pointer}
+.previewGrid{margin-top:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:800px){.previewGrid{grid-template-columns:repeat(2,1fr)}}
+.previewTile{border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:#fff}
+.previewTile img{display:block;width:100%;height:140px;object-fit:cover}
+.note{font-size:13px;color:#36694a}
+.err{color:#8b0000;font-size:14px;margin-top:8px}
+</style>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient(
+ "https://cldlhsgfrwozpdpecozl.supabase.co",
+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsZGxoc2dmcndvenBkcGVjb3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzk2ODgsImV4cCI6MjA3Njc1NTY4OH0.u30JeD7hIbNg-3QPmkEuqSH9GLyZOLMOA8uY0BgFv0w"
+);
+
+let FILES=[];
+
+async function requireAuthAndHeader(){
+  const {data:{session}}=await sb.auth.getSession();
+  const nav=document.getElementById('navLinks');
+  if(!session){ location.href='login.html'; return; }
+  document.getElementById('loginBtn')?.remove();
+  document.getElementById('signupBtn')?.remove();
+  const who=document.createElement('span'); who.className='chip'; who.textContent=`Hi, ${session.user.email.split("@")[0]}`;
+  const out=document.createElement('a'); out.className='btn outline'; out.textContent='Log out';
+  out.onclick=async(e)=>{e.preventDefault(); await sb.auth.signOut(); location.href='index.html';};
+  nav.appendChild(who); nav.appendChild(out);
+}
+
+function setupUploader(){
+  const btn=document.getElementById('pickBtn');
+  const input=document.getElementById('files');
+  const name=document.getElementById('fileName');
+  const grid=document.getElementById('previewGrid');
+
+  btn.addEventListener('click',()=>input.click());
+  input.addEventListener('change',()=>{
+    FILES = Array.from(input.files||[]);
+    name.textContent = FILES.length ? `${FILES.length} file${FILES.length>1?'s':''} selected` : 'No files chosen';
+    grid.innerHTML='';
+    FILES.forEach(f=>{
+      const url=URL.createObjectURL(f);
+      const tile=document.createElement('div'); tile.className='previewTile';
+      tile.innerHTML=`<img src="${url}" alt="">`;
+      grid.appendChild(tile);
+    });
+  });
+}
+
+function sanitize(filename){ return (filename||'image').replace(/[^\w.\-]+/g,'_'); }
+function rand(){ return Math.random().toString(36).slice(2,8); } // short random slug
+
+async function submitItem(e){
+  e.preventDefault();
+  const err=document.getElementById('err'); err.textContent='';
+
+  // Require auth + profile with coordinates
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){ location.href='login.html'; return; }
+
+  // Load profile (needs lat/lng + location text; premium optional)
+  const {data:prof, error:profErr} = await sb
+    .from('profiles')
+    .select('city,state,lat,lng,premium')
+    .eq('id',session.user.id)
+    .maybeSingle();
+
+  if(profErr){ console.error('profile error', profErr); err.textContent='Profile lookup failed.'; return; }
+  if(!prof || prof.lat==null || prof.lng==null){
+    alert('Please set your address on your Profile first (coordinates required for nearby results).');
+    location.href='profile.html'; return;
+  }
+
+  // Collect form
+  const title=document.getElementById('title').value.trim();
+  const desc =document.getElementById('desc').value.trim();
+  const cat  =document.getElementById('cat').value;
+  const cond =document.getElementById('cond').value;
+  if(!title){ err.textContent='Title is required.'; return; }
+
+  // Compute (optional) expiry for non-premium — applied *after* insert and ignored if column doesn't exist
+  const maybeExpiresAt = !prof.premium ? new Date(Date.now()+7*24*60*60*1000).toISOString() : null;
+
+  // 1) Insert the item first to get its id
+  const basePayload = {
+    title, desc, cat, cond,
+    city: prof.city, state: prof.state, lat: prof.lat, lng: prof.lng,
+    owner: session.user.id, status:'active'
+  };
+
+  const ins = await sb.from('items').insert(basePayload).select('id').single();
+  if(ins.error){
+    console.error('insert error', ins.error);
+    document.getElementById('err').textContent = 'Could not create item: ' + (ins.error.message || '');
+    return;
+  }
+  const itemId = ins.data.id;
+
+  // 2) Upload images (if any) to public bucket
+  let firstUrl = null;
+  if(FILES.length){
+    let uploaded = 0;
+    const uploadErrors = [];
+
+    for(let i=0;i<FILES.length;i++){
+      const f = FILES[i];
+      const clean = sanitize(f.name);
+      const path = `items/${itemId}/${Date.now()}_${i}_${rand()}_${clean}`; // collision-proof
+
+      const up = await sb.storage.from('item-images').upload(path, f, {
+        upsert: false,
+        cacheControl: '3600',
+        contentType: f.type || 'image/*'
+      });
+
+      if(up.error){
+        console.error('upload error', up.error, path);
+        uploadErrors.push(up.error.message || 'Unknown upload error');
+        continue;
+      }
+
+      uploaded++;
+      const pub = sb.storage.from('item-images').getPublicUrl(path).data.publicUrl;
+      if(!firstUrl) firstUrl = pub;
+    }
+
+    // If none uploaded, surface the first real error (likely a policy error)
+    if(uploaded === 0 && uploadErrors.length){
+      err.textContent = 'Images failed to upload: ' + uploadErrors[0];
+    }
+  }
+
+  // 3) Update cover image if we have one
+  if(firstUrl){
+    const up1 = await sb.from('items').update({ image_url:firstUrl }).eq('id', itemId);
+    if(up1.error){ console.warn('cover set error', up1.error); }
+  }
+
+  // 4) Try to set expires_at if your schema supports it; ignore if column missing
+  if(maybeExpiresAt){
+    const up2 = await sb.from('items').update({ expires_at: maybeExpiresAt }).eq('id', itemId);
+    if(up2.error){
+      console.warn('expires_at not applied (likely column missing):', up2.error.message);
+    }
+  }
+
+  // Done
+  location.href = `item.html?id=${itemId}`;
+}
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  await requireAuthAndHeader();
+  setupUploader();
+  document.getElementById('form').addEventListener('submit', submitItem);
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">
+      <img src="logo.png" alt="Barter Green logo" class="logo">
+      <img src="name.png" alt="Barter Green" class="wordmark" width="1000" height="200" decoding="async">
+    </div>
+    <div class="links" id="navLinks">
+      <a class="chip" href="index.html">Home</a>
+      <a class="chip" href="shop.html">Shop</a>
+      <a class="chip" href="profile.html">Profile</a>
+      <a class="chip" href="offers.html">Offers</a>
+      <a class="chip" href="chats.html">Chats</a>
+      <a class="btn primary" href="list-item.html" style="color:#fff">List an Item</a>
+      <a class="btn outline" id="loginBtn" href="login.html">Log in</a>
+      <a class="btn primary" id="signupBtn" href="signup.html" style="color:#fff">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <h1>List an Item</h1>
+      <div class="row" style="justify-content:flex-end">
+        <a class="btn outline" href="javascript:history.back()">Back</a>
+      </div>
+    </div>
+    <p class="help">Attach multiple photos; the first becomes the cover. Items use your profile location (kept private until a trade is finalized).</p>
+
+    <form id="form">
+      <label for="title">Title</label>
+      <input id="title" placeholder="e.g., Electric Keyboard" required>
+
+      <label for="desc">Description</label>
+      <textarea id="desc" placeholder="Describe your item, what trades you’d consider, etc."></textarea>
+
+      <div class="grid">
+        <div>
+          <label for="cat">Category</label>
+          <select id="cat">
+            <option>Electronics</option><option>Home &amp; Garden</option><option>Sports</option>
+            <option>Clothing</option><option>Collectibles</option><option>Vehicles</option><option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="cond">Condition</label>
+          <select id="cond">
+            <option>Like New</option><option>Good</option><option>Fair</option><option>Needs Work</option>
+          </select>
+        </div>
+      </div>
+
+      <label style="margin-top:10px">Add Images (optional)</label>
+      <div class="uploader">
+        <div class="fakeInput"><span id="fileName">No files chosen</span></div>
+        <button class="fakeBtn" type="button" id="pickBtn">Choose files</button>
+        <input id="files" type="file" accept="image/*" multiple style="display:none">
+      </div>
+      <div id="previewGrid" class="previewGrid"></div>
+
+      <div class="row" style="margin-top:16px">
+        <a class="btn outline" href="javascript:history.back()">Cancel</a>
+        <button class="btn primary" type="submit" style="color:#fff">Publish</button>
+      </div>
+      <div id="err" class="err"></div>
+    </form>
+  </div>
+</main>
+</body>
+</html>

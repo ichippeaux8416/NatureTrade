@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Barter Green — Edit Item</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+
+<style>
+:root{ --ink:#0e2016; --bg:#f3fbff; --surface:#ffffff; --edge:#d9ecf2; --accent:#2E8F2E; --accent-d:#1F7621; --shadow:0 6px 24px rgba(0,0,0,.06);}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif;line-height:1.5}
+a{color:var(--accent);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+
+/* Header */
+header{height:64px;background:var(--surface);border-bottom:1px solid var(--edge);box-shadow:var(--shadow);position:sticky;top:0;z-index:10}
+.nav{max-width:1200px;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+.brand .wordmark{height:32px;width:auto;display:block}
+@media (max-width:480px){.brand .wordmark{height:28px}}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav .links a{font-weight:700}
+
+/* Page */
+.container{max-width:1200px;margin:0 auto;padding:40px 20px}
+.card{background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);padding:24px}
+h1{margin:0 0 10px;font-family:Montserrat,Inter;font-weight:800}
+label{display:block;margin:10px 0 6px}
+input,select,textarea{width:100%;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;font:500 16px/1.35 Inter}
+textarea{min-height:160px;resize:vertical}
+.grid{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.help{font-size:14px;color:#1a7a3b;margin:6px 0 14px}
+
+/* Buttons */
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;font-weight:600;transition:.18s}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.primary:hover{background:var(--accent-d)}
+.btn.outline{background:#fff;color:var(--accent)}
+.btn.outline:hover{background:#ebf8ef}
+.small{font-size:12px}
+
+/* Gallery manager */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px}
+.tile{border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:#fff;position:relative;height:120px}
+.tile img{width:100%;height:100%;object-fit:cover}
+.tile .tools{position:absolute;top:6px;right:6px;display:flex;gap:6px}
+.tool{font:600 12px/1 Inter;border:1px solid var(--edge);border-radius:999px;background:#fff;padding:6px 8px;cursor:pointer}
+.tool.danger{background:#fff0f0;border-color:#ffbebe;color:#6b0000}
+.coverBadge{position:absolute;left:6px;top:6px;background:#e8f6eb;color:#144c0d;border:1px solid #cde9c7;border-radius:999px;font:600 11px/1 Inter;padding:5px 8px}
+.msg{margin-top:10px;font-size:14px;padding:10px 12px;border-radius:10px;border:1px solid var(--edge);display:none}
+.msg.error{background:#fff3f3;color:#6b0000;border-color:#ffbebe}
+.msg.ok{background:#e8f6eb;color:#144c0d;border-color:#cde9c7}
+</style>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient(
+ "https://cldlhsgfrwozpdpecozl.supabase.co",
+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsZGxoc2dmcndvenBkcGVjb3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzk2ODgsImV4cCI6MjA3Njc1NTY4OH0.u30JeD7hIbNg-3QPmkEuqSH9GLyZOLMOA8uY0BgFv0w"
+);
+
+const qs = (k)=> new URLSearchParams(location.search).get(k);
+let ME=null, ITEM=null, ITEM_ID=null;
+
+function showMsg(txt, ok=false){
+  const m=document.getElementById('msg');
+  m.textContent = txt;
+  m.className = 'msg ' + (ok ? 'ok' : 'error');
+  m.style.display='block';
+}
+
+async function headerAuth(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){ location.href='login.html'; return; }
+  ME=session.user.id;
+  const nav=document.getElementById('navLinks');
+  document.getElementById('loginBtn')?.remove();
+  document.getElementById('signupBtn')?.remove();
+  const who=document.createElement('span'); who.className='chip'; who.textContent=`Hi, ${session.user.email.split("@")[0]}`;
+  const out=document.createElement('a'); out.className='btn outline'; out.textContent='Log out';
+  out.onclick=async(e)=>{e.preventDefault(); await sb.auth.signOut(); location.href='index.html';};
+  nav.appendChild(who); nav.appendChild(out);
+}
+
+function cleanName(s){ return (s||'').replace(/[^\w.\-]+/g,'_'); }
+
+async function loadItem(){
+  ITEM_ID = qs('id');
+  if(!ITEM_ID){ showMsg('Missing item id.'); return; }
+  const {data, error} = await sb.from('items').select('*').eq('id', ITEM_ID).eq('owner', ME).maybeSingle();
+  if(error || !data){ showMsg('Item not found or you do not own it.'); return; }
+  ITEM=data;
+  document.getElementById('title').value=ITEM.title||'';
+  document.getElementById('desc').value=ITEM.desc||'';
+  document.getElementById('cat').value=ITEM.cat||'Other';
+  document.getElementById('cond').value=ITEM.cond||'Good';
+  await loadGallery();
+}
+
+async function loadGallery(){
+  const wrap=document.getElementById('gallery'); wrap.innerHTML='';
+  // list storage folder
+  const { data:list } = await sb.storage.from('item-images').list(`items/${ITEM_ID}/`, { limit: 100, sortBy: { column:'name', order:'asc' }});
+  const cover = ITEM.image_url || '';
+  (list||[]).forEach(f=>{
+    const url = sb.storage.from('item-images').getPublicUrl(`items/${ITEM_ID}/${f.name}`).data.publicUrl;
+    const tile=document.createElement('div'); tile.className='tile';
+    const isCover = cover && url===cover;
+    tile.innerHTML = `
+      ${isCover ? '<div class="coverBadge">Cover</div>' : ''}
+      <img src="${url}" alt="">
+      <div class="tools">
+        <button class="tool" data-url="${url}" data-action="cover">Set cover</button>
+        <button class="tool danger" data-name="${f.name}" data-action="delete">Delete</button>
+      </div>`;
+    wrap.appendChild(tile);
+  });
+
+  // wire buttons
+  wrap.querySelectorAll('.tool').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const action = btn.dataset.action;
+      if(action==='cover'){
+        const url = btn.dataset.url;
+        await sb.from('items').update({ image_url: url }).eq('id', ITEM_ID);
+        ITEM.image_url=url;
+        await loadGallery();
+      } else if(action==='delete'){
+        const name = btn.dataset.name;
+        await sb.storage.from('item-images').remove([`items/${ITEM_ID}/${name}`]);
+        // If deleting the cover, clear it
+        if(ITEM.image_url && ITEM.image_url.includes(name)){
+          await sb.from('items').update({ image_url: null }).eq('id', ITEM_ID);
+          ITEM.image_url=null;
+        }
+        await loadGallery();
+      }
+    });
+  });
+}
+
+async function saveDetails(e){
+  e.preventDefault();
+  const payload = {
+    title: document.getElementById('title').value.trim(),
+    desc : document.getElementById('desc').value.trim(),
+    cat  : document.getElementById('cat').value,
+    cond : document.getElementById('cond').value
+  };
+  const { error } = await sb.from('items').update(payload).eq('id', ITEM_ID).eq('owner', ME);
+  if(error){ showMsg('Save failed.'); return; }
+  showMsg('Saved!', true);
+}
+
+async function uploadMore(e){
+  e.preventDefault();
+  const files = Array.from(document.getElementById('moreFiles').files||[]);
+  if(!files.length) return;
+  const ups = await Promise.all(files.map(async (f,i)=>{
+    const path=`items/${ITEM_ID}/${Date.now()}_${i}_${cleanName(f.name)}`;
+    const {error} = await sb.storage.from('item-images').upload(path, f, {cacheControl:'3600', upsert:true, contentType:f.type||'image/*'});
+    return !error;
+  }));
+  if(!ups.some(Boolean)){ showMsg('No images uploaded.', false); return; }
+  await loadGallery();
+  showMsg('Images uploaded.', true);
+}
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  await headerAuth();
+  await loadItem();
+  document.getElementById('detailsForm').addEventListener('submit', saveDetails);
+  document.getElementById('uploadForm').addEventListener('submit', uploadMore);
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">
+      <img src="logo.png" alt="Barter Green logo" class="logo">
+      <img src="name.png" alt="Barter Green" class="wordmark" width="1000" height="200" decoding="async">
+    </div>
+    <div class="links" id="navLinks">
+      <a class="chip" href="index.html">Home</a>
+      <a class="chip" href="shop.html">Shop</a>
+      <a class="chip" href="profile.html">Profile</a>
+      <a class="chip" href="offers.html">Offers</a>
+      <a class="chip" href="chats.html">Chats</a>
+      <a class="btn primary" href="list-item.html" style="color:#fff">List an Item</a>
+      <a class="btn outline" id="loginBtn" href="login.html">Log in</a>
+      <a class="btn primary" id="signupBtn" href="signup.html" style="color:#fff">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <h1>Edit Item</h1>
+      <div class="row" style="justify-content:flex-end">
+        <a class="btn outline" href="profile.html">Back to Profile</a>
+        <a class="btn outline" href="item.html?id=" id="viewLink">View Item</a>
+      </div>
+    </div>
+    <p class="help">Update your item and manage photos. Set a cover image for Home/Shop cards.</p>
+
+    <form id="detailsForm">
+      <label for="title">Title</label>
+      <input id="title" required>
+      <label for="desc">Description</label>
+      <textarea id="desc"></textarea>
+
+      <div class="grid">
+        <div>
+          <label for="cat">Category</label>
+          <select id="cat">
+            <option>Electronics</option><option>Home &amp; Garden</option><option>Sports</option>
+            <option>Clothing</option><option>Collectibles</option><option>Vehicles</option><option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="cond">Condition</label>
+          <select id="cond">
+            <option>Like New</option><option>Good</option><option>Fair</option><option>Needs Work</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:16px">
+        <button class="btn primary" type="submit" style="color:#fff">Save Changes</button>
+      </div>
+    </form>
+
+    <h3 style="margin-top:18px">Photos</h3>
+    <div id="gallery" class="gallery"></div>
+
+    <form id="uploadForm" style="margin-top:12px">
+      <label class="small" for="moreFiles">Upload more images</label>
+      <input id="moreFiles" type="file" accept="image/*" multiple>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" type="submit" style="color:#fff">Upload</button>
+      </div>
+    </form>
+
+    <div id="msg" class="msg"></div>
+  </div>
+</main>
+
+<script>
+  // update "View Item" link after we know the id
+  document.addEventListener('DOMContentLoaded', ()=>{
+    const id = new URLSearchParams(location.search).get('id') || '';
+    document.getElementById('viewLink').href = 'item.html?id=' + encodeURIComponent(id);
+  });
+</script>
+</body>
+</html>

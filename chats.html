@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Barter Green — Chats</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+
+<style>
+:root{ --ink:#0e2016; --bg:#f3fbff; --surface:#ffffff; --edge:#d9ecf2; --accent:#2E8F2E; --accent-d:#1F7621; --shadow:0 6px 24px rgba(0,0,0,.06);}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif;line-height:1.5}
+a{color:var(--accent);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+
+/* Header (match sitewide spacing + bold nav + wordmark) */
+header{height:64px;background:var(--surface);border-bottom:1px solid var(--edge);box-shadow:var(--shadow);position:sticky;top:0;z-index:10}
+.nav{max-width:1200px;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+.brand .wordmark{height:32px;width:auto;display:block}
+@media (max-width:480px){.brand .wordmark{height:28px}}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav .links a{font-weight:700}
+.chip{padding:8px 12px;border-radius:8px;color:var(--accent)}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;font-weight:600;transition:.18s}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-d)}
+.btn.outline{background:#fff;color:var(--accent)} .btn.outline:hover{background:#ebf8ef}
+.btn[disabled]{opacity:.6;cursor:not-allowed}
+
+/* Layout */
+.container{max-width:1200px;margin:0 auto;padding:40px 20px}
+.card{background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);padding:0;overflow:hidden}
+
+/* Chat layout */
+.chatWrap{display:grid;grid-template-columns:320px 1fr;min-height:70vh}
+@media(max-width:900px){.chatWrap{grid-template-columns:1fr}}
+.sidebar{border-right:1px solid var(--edge);background:#fff}
+.sidebarHead{padding:14px 16px;border-bottom:1px solid var(--edge);font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.threadList{list-style:none;margin:0;padding:0}
+.threadItem{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--edge);cursor:pointer}
+.threadItem:hover{background:#f4fbf5}
+.threadItem.active{background:#ecf9f0}
+.threadMetaWrap{min-width:0}
+.threadName{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:196px}
+.threadMeta{font-size:12px;color:#1a7a3b}
+.delBtn{min-width:28px;min-height:28px;border:none;background:transparent;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.delBtn:hover{background:#f2f8f3}
+.delBtn svg{width:18px;height:18px;stroke:#2E8F2E}
+
+/* Chat area */
+.chat{display:flex;flex-direction:column}
+.chatHead{padding:14px 18px;border-bottom:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between}
+.chatTitle{font-weight:800;font-family:Montserrat,Inter}
+.messages{flex:1;overflow:auto;padding:18px;background:#f7fcf9}
+.msg{max-width:70%;padding:10px 12px;border-radius:12px;margin:6px 0;line-height:1.4}
+.msg.them{background:#ffffff;border:1px solid var(--edge)}
+.msg.me{background:#e8f6e5;border:1px solid #cde9c7;margin-left:auto}
+.msgTime{display:block;font-size:11px;color:#527a62;margin-top:4px;text-align:right}
+.composer{display:flex;gap:10px;padding:12px;border-top:1px solid var(--edge);background:#fff}
+input[type="text"]{flex:1;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;font:500 16px/1.35 Inter}
+.err{color:#8b0000;font-size:13px;padding:8px 16px;border-top:1px solid var(--edge);display:none}
+
+/* Gate */
+.gate{padding:24px}
+</style>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient(
+ "https://cldlhsgfrwozpdpecozl.supabase.co",
+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsZGxoc2dmcndvenBkcGVjb3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzk2ODgsImV4cCI6MjA3Njc1NTY4OH0.u30JeD7hIbNg-3QPmkEuqSH9GLyZOLMOA8uY0BgFv0w"
+);
+
+let ME=null;
+let CURRENT_THREAD=null;
+let realtimeSub=null;
+
+const qs = (k)=> new URLSearchParams(location.search).get(k);
+const emailHandle=(e)=> (e||'').split('@')[0];
+const showErr=(m)=>{ const e=document.getElementById('err'); e.textContent=m; e.style.display='block'; };
+const clearErr=()=>{ const e=document.getElementById('err'); e.textContent=''; e.style.display='none'; };
+const setCurrentThread=(id)=>{ CURRENT_THREAD = String(id); document.getElementById('sendBtn').disabled = !CURRENT_THREAD; };
+
+/* Local "hide for me" store for threads if server delete is blocked */
+function hiddenKey(uid){ return `bg_hidden_threads_${uid}`; }
+function getHiddenSet(uid){
+  try{ return new Set(JSON.parse(localStorage.getItem(hiddenKey(uid))||'[]')); }catch{ return new Set(); }
+}
+function saveHiddenSet(uid, set){
+  try{ localStorage.setItem(hiddenKey(uid), JSON.stringify(Array.from(set))); }catch{}
+}
+function hideThreadForMe(uid, threadId){
+  const s=getHiddenSet(uid); s.add(String(threadId)); saveHiddenSet(uid, s);
+}
+
+/* ---- Persistent per-thread label (matches seller name from item page) ---- */
+function labelKey(uid){ return `bg_thread_labels_${uid}`; }
+function getLabelMap(uid){
+  try{ return JSON.parse(localStorage.getItem(labelKey(uid))||'{}'); }catch{ return {}; }
+}
+function setLabel(uid, threadId, name){
+  const m = getLabelMap(uid);
+  m[String(threadId)] = (name||'').trim();
+  try{ localStorage.setItem(labelKey(uid), JSON.stringify(m)); }catch{}
+}
+function removeLabel(uid, threadId){
+  const m = getLabelMap(uid);
+  delete m[String(threadId)];
+  try{ localStorage.setItem(labelKey(uid), JSON.stringify(m)); }catch{}
+}
+function getLabel(uid, threadId){
+  const m = getLabelMap(uid);
+  return m[String(threadId)] || null;
+}
+
+/* Display name helpers */
+function profileDisplayName(p, emailFallback){
+  const t = v => (v||'').toString().trim();
+  if(t(p.name)) return t(p.name);
+  if(t(p.username)) return t(p.username);
+  return emailFallback ? emailHandle(emailFallback) : 'Conversation';
+}
+async function selectProfilesWithFallback(ids){
+  const tries = [
+    'id,name,username,email',
+    'id,username,email',
+    'id,email'
+  ];
+  for(const cols of tries){
+    const {data, error} = await sb.from('profiles').select(cols).in('id', ids);
+    if(!error) return data||[];
+  }
+  return [];
+}
+async function buildNameMap(userIds){
+  if(!userIds.length) return new Map();
+  const profiles = await selectProfilesWithFallback(userIds);
+  const map=new Map();
+  profiles.forEach(p=>{ map.set(p.id, profileDisplayName(p, p.email)); });
+  userIds.forEach(id=>{ if(!map.has(id)) map.set(id,'Conversation'); });
+  return map;
+}
+async function fetchDisplayName(userId){
+  const tries = ['name,username,email','username,email','email'];
+  for(const cols of tries){
+    const {data, error} = await sb.from('profiles').select(cols).eq('id', userId).maybeSingle();
+    if(!error && data) return profileDisplayName(data, data.email);
+  }
+  return 'Conversation';
+}
+
+/* Header auth + gate */
+async function headerAuth(){
+  const {data:{session}}=await sb.auth.getSession();
+  const nav=document.getElementById('navLinks');
+  if(!session){
+    // show gate (no redirect)
+    document.getElementById('app').innerHTML = `
+      <div class="card"><div class="gate">
+        <h2>Log in to chat</h2>
+        <p>You need an account to message other users.</p>
+        <div style="display:flex;gap:10px;margin-top:10px">
+          <a class="btn outline" href="login.html">Log in</a>
+          <a class="btn primary" href="signup.html" style="color:#fff">Create account</a>
+        </div>
+      </div></div>`;
+    return null;
+  }
+  ME=session.user.id;
+  document.getElementById('loginBtn')?.remove(); document.getElementById('signupBtn')?.remove();
+  const who=document.createElement('span'); who.className='chip'; who.textContent=`Hi, ${emailHandle(session.user.email)}`;
+  const out=document.createElement('a'); out.href="#"; out.className='btn outline'; out.textContent='Log out';
+  out.onclick=async(e)=>{e.preventDefault();await sb.auth.signOut();location.href="index.html"}; 
+  nav.appendChild(who); nav.appendChild(out);
+  return session;
+}
+
+/* Load my threads, minus locally hidden */
+async function fetchMyThreads(){
+  const {data, error} = await sb.from('threads')
+    .select('id,user_a,user_b,created_at,offer_id')
+    .or(`user_a.eq.${ME},user_b.eq.${ME}`)
+    .order('created_at',{ascending:false});
+  if(error){ console.error('threads load error', error); showErr(error.message||'Could not load threads.'); return []; }
+  const hidden = getHiddenSet(ME);
+  return (data||[]).filter(t => !hidden.has(String(t.id)));
+}
+
+/* Render list and bind delete */
+function renderThreadList(threads, nameMap, selectId){
+  const list=document.getElementById('threadList'); list.innerHTML='';
+  const labels = getLabelMap(ME);
+
+  threads.forEach(t=>{
+    const other = t.user_a===ME ? t.user_b : t.user_a;
+    const displayName = (labels[String(t.id)] || nameMap.get(other) || 'Conversation');
+
+    const li=document.createElement('li'); 
+    li.className='threadItem'; 
+    li.dataset.id=t.id;
+
+    const meta=document.createElement('div');
+    meta.className='threadMetaWrap';
+    meta.innerHTML = `<div class="threadName">${displayName}</div>
+                      <div class="threadMeta">Started ${new Date(t.created_at).toLocaleString()}</div>`;
+
+    const del=document.createElement('button');
+    del.className='delBtn';
+    del.title='Delete conversation';
+    del.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="3 6 5 6 21 6"></polyline>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+        <path d="M10 11v6"></path>
+        <path d="M14 11v6"></path>
+        <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path>
+      </svg>
+    `;
+    del.addEventListener('click', async (ev)=>{
+      ev.stopPropagation();
+      const ok = confirm('Delete this conversation? Messages will be removed and the thread will be deleted.');
+      if(!ok) return;
+      clearErr();
+
+      const removed = await hardDeleteThreadAndMessages(t.id);
+      if(!removed){
+        // If server delete failed, hide locally so it disappears for this user
+        hideThreadForMe(ME, t.id);
+        removeLabel(ME, t.id);
+        showErr('Could not delete on the server (policy/constraint). Hidden for you.');
+      }
+      await loadPage();
+
+      if(String(CURRENT_THREAD)===String(t.id)){
+        setCurrentThread(null);
+        document.getElementById('chatTitle').textContent='No conversations yet';
+        document.getElementById('messages').innerHTML='<div class="msg them">Start a chat by opening an item and clicking “Contact”.</div>';
+      }
+    });
+
+    li.appendChild(meta);
+    li.appendChild(del);
+
+    if(String(t.id)===String(selectId)) li.classList.add('active');
+    li.addEventListener('click', ()=> openThread(t.id));
+
+    list.appendChild(li);
+  });
+}
+
+/* ---- NEW: robust server-side delete (messages first, then thread) ---- */
+function isPolicyOrFkError(err){
+  const m = (err && (err.message||err.error||'')).toLowerCase();
+  return /policy|rls|permission|foreign key|violates/.test(m);
+}
+async function hardDeleteThreadAndMessages(threadId){
+  // Try deleting all messages in the thread first (avoids FK violations)
+  const delMsgs = await sb.from('messages').delete().eq('thread_id', threadId);
+  if(delMsgs.error && !isPolicyOrFkError(delMsgs.error)){
+    console.warn('messages delete error (hard):', delMsgs.error);
+    return false;
+  }
+  // Then delete the thread (restrict to participant)
+  const delThread = await sb.from('threads')
+    .delete()
+    .eq('id', threadId)
+    .or(`user_a.eq.${ME},user_b.eq.${ME}`);
+  if(delThread.error){
+    console.warn('thread delete error (hard):', delThread.error);
+    return false;
+  }
+  // Clean up any local label cache on success
+  removeLabel(ME, threadId);
+  return true;
+}
+
+/* Open a thread and subscribe for realtime messages */
+async function openThread(threadId){
+  clearErr();
+  const {data:check} = await sb.from('threads')
+    .select('id,user_a,user_b')
+    .eq('id',threadId)
+    .or(`user_a.eq.${ME},user_b.eq.${ME}`)
+    .maybeSingle();
+  if(!check){ return; }
+
+  setCurrentThread(threadId);
+
+  document.querySelectorAll('.threadItem').forEach(el=>{
+    el.classList.toggle('active', String(el.dataset.id)===String(threadId));
+  });
+
+  const otherId = check.user_a===ME ? check.user_b : check.user_a;
+  const fallbackName = await fetchDisplayName(otherId);
+  const paramName = qs('name'); // only present when coming from item.html
+  const chosen = getLabel(ME, threadId) || (paramName && paramName.trim()) || fallbackName;
+
+  if(chosen) setLabel(ME, threadId, chosen);
+
+  document.getElementById('chatTitle').textContent=`Chat with ${chosen}`;
+
+  const {data:msgs, error:mErr}=await sb.from('messages')
+    .select('id,thread_id,sender_id,content,created_at')
+    .eq('thread_id',threadId)
+    .order('created_at',{ascending:true});
+  if(mErr){ console.error('messages load error', mErr); showErr(mErr.message||'Could not load messages.'); return; }
+
+  renderMessages(msgs||[]);
+  if(realtimeSub){ sb.removeChannel(realtimeSub); }
+  realtimeSub = sb.channel('room:'+threadId)
+    .on('postgres_changes',
+        {event:'INSERT', schema:'public', table:'messages', filter:`thread_id=eq.${threadId}`},
+        payload=>appendMessage(payload.new))
+    .subscribe();
+}
+
+function renderMessages(msgs){
+  const box=document.getElementById('messages'); box.innerHTML='';
+  msgs.forEach(m=>appendMessage(m,true));
+  box.scrollTop = box.scrollHeight;
+}
+function appendMessage(m, skipScroll){
+  const box=document.getElementById('messages');
+  const div=document.createElement('div');
+  div.className='msg ' + (m.sender_id===ME ? 'me' : 'them');
+  div.innerHTML = `${escapeHtml(m.content)}<span class="msgTime">${new Date(m.created_at).toLocaleTimeString()}</span>`;
+  box.appendChild(div);
+  if(!skipScroll){ box.scrollTop = box.scrollHeight; }
+}
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+async function sendMessage(){
+  clearErr();
+  const tid = CURRENT_THREAD || '';
+  if(!tid){ showErr('No conversation selected.'); return; }
+  const input=document.getElementById('composer');
+  const text=input.value.trim();
+  if(!text) return;
+
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){ showErr('You are logged out. Please log in again.'); return; }
+
+  input.value='';
+  document.getElementById('sendBtn').disabled = true;
+  const payload = { thread_id: tid, content: text, sender_id: session.user.id };
+  const { error } = await sb.from('messages').insert(payload);
+  document.getElementById('sendBtn').disabled = false;
+
+  if(error){ console.error('send error:', error, 'payload:', payload); showErr('Could not send message: ' + (error.message || 'permission denied')); }
+}
+
+/* Page loader */
+async function loadPage(){
+  document.getElementById('sendBtn').disabled = true;
+  clearErr();
+  const threads = await fetchMyThreads();
+
+  const otherIds=[...new Set(threads.map(t => t.user_a===ME ? t.user_b : t.user_a))];
+  const nameMap=await buildNameMap(otherIds);
+
+  const requested = qs('thread');
+  const passedName = qs('name');
+  if(requested && passedName) setLabel(ME, requested, passedName);
+
+  let initial = null;
+  if(requested && threads.some(t => String(t.id)===String(requested))) initial = requested;
+  else if(threads.length) initial = threads[0].id;
+
+  renderThreadList(threads, nameMap, initial);
+  if(initial){ await openThread(initial); }
+  else {
+    document.getElementById('chatTitle').textContent='No conversations yet';
+    document.getElementById('messages').innerHTML='<div class="msg them">Start a chat by opening an item and clicking “Contact”.</div>';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  const session = await headerAuth();
+  if(!session) return; // gate shown
+
+  await loadPage();
+  document.getElementById('sendBtn').addEventListener('click', sendMessage);
+  document.getElementById('composer').addEventListener('keydown', (e)=>{
+    if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+  });
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">
+      <img src="logo.png" alt="Barter Green logo" class="logo">
+      <img src="name.png" alt="Barter Green" class="wordmark" width="1000" height="200" decoding="async">
+    </div>
+    <div class="links" id="navLinks">
+      <a class="chip" href="index.html">Home</a>
+      <a class="chip" href="shop.html">Shop</a>
+      <a class="chip" href="profile.html">Profile</a>
+      <a class="chip" href="offers.html">Offers</a>
+      <a class="chip" href="chats.html">Chats</a>
+      <a class="btn primary" href="list-item.html" style="color:#fff">List an Item</a>
+      <a class="btn outline" id="loginBtn" href="login.html">Log in</a>
+      <a class="btn primary" id="signupBtn" href="signup.html" style="color:#fff">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main class="container" id="app">
+  <div class="card">
+    <div class="chatWrap">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebarHead">
+          <span>Your conversations</span>
+        </div>
+        <ul id="threadList" class="threadList"></ul>
+      </aside>
+
+      <!-- Chat area -->
+      <section class="chat">
+        <div class="chatHead">
+          <div class="chatTitle" id="chatTitle">Chat</div>
+        </div>
+        <div id="messages" class="messages"></div>
+        <div class="composer">
+          <input id="composer" type="text" placeholder="Type a message…" />
+          <button id="sendBtn" class="btn primary" style="color:#fff">Send</button>
+        </div>
+        <div id="err" class="err"></div>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

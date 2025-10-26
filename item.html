@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Barter Green — Item</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+
+<style>
+:root{ --ink:#0e2016; --bg:#f3fbff; --surface:#ffffff; --edge:#d9ecf2; --accent:#2E8F2E; --accent-d:#1F7621; --shadow:0 6px 24px rgba(0,0,0,.06);}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif;line-height:1.5}
+a{color:var(--accent);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+
+/* Header (match sitewide spacing + bold nav + wordmark) */
+header{height:64px;background:var(--surface);border-bottom:1px solid var(--edge);box-shadow:var(--shadow);position:sticky;top:0;z-index:10}
+.nav{max-width:1200px;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+.brand .wordmark{height:32px;width:auto;display:block}
+@media (max-width:480px){.brand .wordmark{height:28px}}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav .links a{font-weight:700}
+.chip{padding:8px 12px;border-radius:8px;color:var(--accent)}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;font-weight:600;transition:.18s}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-d)}
+.btn.outline{background:#fff;color:var(--accent)} .btn.outline:hover{background:#ebf8ef}
+
+/* Page */
+.container{max-width:1200px;margin:0 auto;padding:40px 20px}
+.card{background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);padding:24px}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:20px} @media(max-width:980px){.grid{grid-template-columns:1fr}}
+h1{margin:0 0 8px;font-family:Montserrat,Inter;font-weight:800}
+.meta2{color:var(--accent);font-size:13px}
+.small{font-size:13px}
+.error{color:#8b0000;font-size:13px}
+
+/* Images */
+.mainImageWrap{border:1px solid var(--edge);border-radius:16px;overflow:hidden;background:#ecf9f0;min-height:360px;display:flex;align-items:center;justify-content:center}
+.mainImageWrap img{display:block;max-width:100%;max-height:520px;width:auto;height:auto}
+.thumbRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.thumb{width:80px;height:80px;background:#ecf9f0 center/cover no-repeat;border:1px solid var(--edge);border-radius:10px;cursor:pointer;opacity:.95}
+.thumb.active{outline:2px solid var(--accent);opacity:1}
+
+/* ---- Trade chooser modal ---- */
+.modalBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.38);display:none;align-items:center;justify-content:center;z-index:50}
+.modal{max-width:860px;width:92vw;background:#fff;border-radius:16px;border:1px solid var(--edge);box-shadow:var(--shadow);overflow:hidden}
+.modalHead{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--edge);font-weight:700}
+.modalBody{padding:16px}
+.modalFoot{display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:12px 16px;border-top:1px solid var(--edge)}
+.list{display:grid;gap:10px}
+.subtle{color:#2E8F2E;font-size:12px}
+
+/* --- Styled uploader & form (match list-item.html) --- */
+.help{font-size:14px;color:#1a7a3b;margin:6px 0 14px}
+input,select,textarea{width:100%;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;font:500 16px/1.35 Inter}
+textarea{min-height:160px;resize:vertical}
+.formGrid{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:900px){.formGrid{grid-template-columns:1fr}}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.uploader{display:flex;gap:10px;align-items:center}
+.fakeInput{flex:1;border:1px dashed var(--edge);border-radius:10px;background:#ecf9f0;padding:10px 12px;color:#0e2016;display:flex;align-items:center;gap:10px}
+.fakeBtn{border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;padding:10px 14px;font-weight:600;cursor:pointer}
+.previewGrid{margin-top:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:800px){.previewGrid{grid-template-columns:repeat(2,1fr)}}
+.previewTile{border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:#fff}
+.previewTile img{display:block;width:100%;height:140px;object-fit:cover}
+
+/* --- Shop-like picker cards --- */
+.pickGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:900px){.pickGrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.pickGrid{grid-template-columns:1fr}}
+.pickCard{display:flex;flex-direction:column;align-items:stretch;border:1px solid var(--edge);border-radius:14px;overflow:hidden;background:#fff;cursor:pointer;padding:0;text-align:left}
+.pickCard.selected{outline:2px solid var(--accent)}
+.pickImg{height:140px;background:#ecf9f0 center/cover no-repeat;border-bottom:1px solid var(--edge)}
+.pickMeta{padding:10px 12px}
+.pickTitle{font-weight:600}
+</style>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script>
+/* ---------- SUPABASE ---------- */
+const sb = supabase.createClient(
+  "https://cldlhsgfrwozpdpecozl.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsZGxoc2dmcndvenBkcGVjb3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzk2ODgsImV4cCI6MjA3Njc1NTY4OH0.u30JeD7hIbNg-3QPmkEuqSH9GLyZOLMOA8uY0BgFv0w"
+);
+
+/* ---------- STATE ---------- */
+let ME=null, ITEM=null, SELLER_ID=null, SELLER_NAME='' ;
+
+/* ---------- UTILS ---------- */
+const qsParam = (k)=> new URLSearchParams(location.search).get(k);
+const emailHandle=(e)=> (e||'').split('@')[0];
+const showErr=(m)=>{const e=document.getElementById('err'); e.textContent=m||''; e.style.display=m?'block':'none';};
+const hideErr=()=>showErr('');
+const sanitize=(name)=> (name||'image').replace(/[^\w.\-]+/g,'_');
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+/* Build a display name using available profile fields (fallback to email handle) */
+function profileDisplayName(p, emailFallback){
+  const t = v => (v||'').toString().trim();
+  if (t(p.name)) return t(p.name);
+  if (t(p.username)) return t(p.username);
+  return emailFallback ? emailHandle(emailFallback) : 'Member';
+}
+
+/* Try multiple column sets in case of sparse columns / RLS-sanitized selects */
+async function fetchSellerDisplayName(userId){
+  const tries = ['name,username,email','username,email','email'];
+  for(const cols of tries){
+    const { data, error } = await sb.from('profiles').select(cols).eq('id', userId).maybeSingle();
+    if(!error && data) return profileDisplayName(data, data.email);
+  }
+  return 'Member';
+}
+
+/* ---------- HEADER AUTH ---------- */
+async function headerAuth(){
+  const {data:{session}}=await sb.auth.getSession();
+  ME=session?.user?.id||null;
+  const nav=document.getElementById('navLinks');
+  if(session){
+    document.getElementById('loginBtn')?.remove();
+    document.getElementById('signupBtn')?.remove();
+    const who=document.createElement('span'); who.className='chip'; who.textContent=`Hi, ${emailHandle(session.user.email)}`;
+    const out=document.createElement('a'); out.className='btn outline'; out.textContent='Log out';
+    out.onclick=async(e)=>{e.preventDefault(); await sb.auth.signOut(); location.href='index.html';};
+    nav.appendChild(who); nav.appendChild(out);
+  }
+}
+
+/* ---------- IMAGES ---------- */
+async function loadImagesForItem(item){
+  const urls = [];
+  if(item.image_url) urls.push(item.image_url);
+  try{
+    const { data:list } = await sb.storage.from('item-images')
+      .list(`items/${item.id}/`, { limit: 100, sortBy: { column: 'name', order: 'asc' } });
+    if(Array.isArray(list) && list.length){
+      list.forEach(obj=>{
+        const key = `items/${item.id}/${obj.name}`;
+        const pub = sb.storage.from('item-images').getPublicUrl(key).data.publicUrl;
+        if(pub && !urls.includes(pub)) urls.push(pub);
+      });
+    }
+  }catch(_){}
+  return urls;
+}
+async function resolveCoverUrl(it){
+  if(it.image_url) return it.image_url;
+  try{
+    const { data:list } = await sb.storage.from('item-images')
+      .list(`items/${it.id}/`, { limit: 1, sortBy: { column:'name', order:'asc' }});
+    if(list && list.length){
+      const key=`items/${it.id}/${list[0].name}`;
+      return sb.storage.from('item-images').getPublicUrl(key).data.publicUrl;
+    }
+  }catch(_){}
+  return '';
+}
+function renderImageGallery(urls){
+  const main = document.getElementById('mainImg');
+  const row  = document.getElementById('thumbRow');
+  row.innerHTML = '';
+  if(!urls.length){ main.src=''; main.alt='No image'; return; }
+  main.src = urls[0];
+  main.alt = 'Item image';
+  urls.forEach((u,i)=>{
+    const d=document.createElement('div');
+    d.className='thumb'+(i===0?' active':'');
+    d.style.backgroundImage=`url('${u}')`;
+    d.addEventListener('click',()=>{
+      main.src=u;
+      row.querySelectorAll('.thumb').forEach(t=>t.classList.remove('active'));
+      d.classList.add('active');
+    });
+    row.appendChild(d);
+  });
+}
+
+/* ---------- ITEM LOAD ---------- */
+async function loadItem(){
+  const id = qsParam('id');
+  if(!id){ showErr('Item ID missing.'); return; }
+
+  const {data:item, error:iErr} = await sb.from('items')
+    .select('id,title,desc,cat,cond,city,state,image_url,owner,status,seller_name')
+    .eq('id', id)
+    .maybeSingle();
+  if(iErr || !item){ showErr('Item not found.'); return; }
+  ITEM = item; SELLER_ID = item.owner;
+
+  if (ITEM.seller_name && ITEM.seller_name.trim()) {
+    SELLER_NAME = ITEM.seller_name.trim();
+  } else {
+    SELLER_NAME = await fetchSellerDisplayName(SELLER_ID);
+  }
+  document.getElementById('sellerName').textContent = SELLER_NAME;
+
+  document.getElementById('title').textContent = ITEM.title || 'Item';
+  document.getElementById('meta').textContent  = `${ITEM.cat||"—"} • ${ITEM.cond||"—"} • ${ITEM.city||""}`;
+  document.getElementById('desc').textContent  = ITEM.desc || '';
+
+  const urls = await loadImagesForItem(ITEM);
+  renderImageGallery(urls);
+
+  const requestBtn = document.getElementById('requestBtn');
+  const contactBtn = document.getElementById('contactBtn');
+  const editBtn    = document.getElementById('editBtn');
+
+  if(ITEM.status!=='active'){
+    requestBtn.style.display='none';
+  }
+  if(ME && SELLER_ID===ME){
+    requestBtn.style.display='none';
+    contactBtn.style.display='none';
+    editBtn.style.display='inline-block';
+    editBtn.onclick = ()=> location.href = `edit-item.html?id=${ITEM.id}`;
+  }
+}
+
+/* ---------- CONTACT ---------- */
+async function ensureSession(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){
+    const next = encodeURIComponent(location.pathname + location.search);
+    location.href = `login.html?next=${next}`;
+    return null;
+  }
+  return session.user.id;
+}
+
+async function openOrCreateThread(me, otherId){
+  const {data:existing} = await sb.from('threads')
+    .select('id')
+    .or(`and(user_a.eq.${me},user_b.eq.${otherId}),and(user_a.eq.${otherId},user_b.eq.${me})`)
+    .limit(1).maybeSingle();
+
+  let threadId = existing?.id;
+  if(!threadId){
+    const {data:newT, error:insErr} = await sb.from('threads')
+      .insert({ user_a: me, user_b: otherId, created_by: me })
+      .select('id').single();
+    if(insErr){ showErr(insErr.message || 'Could not start conversation.'); return; }
+    threadId = newT.id;
+  }
+
+  const url = new URL('chats.html', location.href);
+  url.searchParams.set('thread', threadId);
+  url.searchParams.set('name', SELLER_NAME);
+  url.searchParams.set('other', otherId);
+  location.href = url.toString();
+}
+
+async function contactOwner(){
+  hideErr();
+  if(!ITEM){ showErr('Item not loaded yet.'); return; }
+  const me = await ensureSession(); if(!me) return;
+  if(SELLER_ID === me){ showErr('This is your own item.'); return; }
+  await openOrCreateThread(me, SELLER_ID);
+}
+
+/* ---------- REQUEST TRADE (chooser + quick create) ---------- */
+function closeModal(){ document.getElementById('tradeModal').style.display='none'; }
+function openModal(){ document.getElementById('tradeModal').style.display='flex'; }
+
+async function requestTrade(){
+  hideErr();
+  if(!ITEM){ showErr('Item not loaded yet.'); return; }
+  const me = await ensureSession(); if(!me) return;
+  if(SELLER_ID === me){ showErr('You cannot trade on your own item.'); return; }
+
+  // Pull extra columns for card display
+  const { data: myItems, error: miErr } = await sb
+    .from('items')
+    .select('id,title,status,cat,city,image_url')
+    .eq('owner', me)
+    .eq('status','active')
+    .order('id', { ascending: false })
+    .limit(200);
+
+  if(miErr){ showErr('Could not fetch your items.'); return; }
+
+  buildChooserUI(myItems || []);
+  openModal();
+}
+
+function buildChooserUI(items){
+  const body = document.getElementById('chooserBody');
+  const foot = document.getElementById('chooserFoot');
+  body.innerHTML = '';
+  foot.innerHTML = '';
+
+  if(items.length){
+    let selectedId = items[0].id;
+
+    const grid = document.createElement('div');
+    grid.className='pickGrid';
+    items.forEach(async (it,i)=>{
+      const card=document.createElement('button');
+      card.type='button';
+      card.className='pickCard'+(i===0?' selected':'');
+      card.dataset.id=it.id;
+      card.innerHTML = `
+        <div class="pickImg"></div>
+        <div class="pickMeta">
+          <div class="pickTitle">${escapeHtml(it.title||'Untitled')}</div>
+          <div class="meta2">${escapeHtml(it.cat||'—')} • ${escapeHtml(it.city||'')}</div>
+        </div>`;
+      card.addEventListener('click', ()=>{
+        selectedId = it.id;
+        grid.querySelectorAll('.pickCard').forEach(c=>c.classList.remove('selected'));
+        card.classList.add('selected');
+      });
+      grid.appendChild(card);
+
+      const imgDiv = card.querySelector('.pickImg');
+      const url = it.image_url || await resolveCoverUrl(it);
+      if(url) imgDiv.style.backgroundImage = `url('${url}')`;
+    });
+
+    const toggler = document.createElement('div');
+    toggler.style.margin = '10px 0 6px';
+    toggler.innerHTML = `<button id="switchToCreate" class="btn outline">Or create a new item for this trade</button>`;
+
+    body.appendChild(grid);
+    body.appendChild(toggler);
+
+    foot.innerHTML = `
+      <button class="btn outline" id="cancelChoose">Cancel</button>
+      <button class="btn primary" id="sendOffer" style="color:#fff">Send Offer</button>
+    `;
+    document.getElementById('cancelChoose').onclick = closeModal;
+    document.getElementById('sendOffer').onclick = async ()=>{
+      if(!selectedId) return;
+      await sendOfferWithItemId(selectedId);
+    };
+    document.getElementById('switchToCreate').onclick = ()=> buildQuickCreateUI();
+  } else {
+    buildQuickCreateUI();
+  }
+}
+
+/* uploader like list-item */
+function setupQCUploader(){
+  const pick = document.getElementById('qc_pickBtn');
+  const input = document.getElementById('qc_files');
+  const name  = document.getElementById('qc_fileName');
+  const grid  = document.getElementById('qc_previewGrid');
+
+  pick.addEventListener('click', ()=> input.click());
+  input.addEventListener('change', ()=>{
+    const files = Array.from(input.files||[]);
+    name.textContent = files.length ? `${files.length} file${files.length>1?'s':''} selected` : 'No files chosen';
+    grid.innerHTML='';
+    files.forEach(f=>{
+      const url = URL.createObjectURL(f);
+      const tile=document.createElement('div'); tile.className='previewTile';
+      tile.innerHTML = `<img src="${url}" alt="">`;
+      grid.appendChild(tile);
+    });
+  });
+}
+
+function buildQuickCreateUI(){
+  const body = document.getElementById('chooserBody');
+  const foot = document.getElementById('chooserFoot');
+
+  body.innerHTML = `
+    <div>
+      <h3 style="margin:0 0 8px;font-family:Montserrat,Inter;font-weight:800">Create an item for this trade</h3>
+      <p class="help">Attach multiple photos; the first becomes the cover. Items use your profile location (kept private until a trade is finalized).</p>
+
+      <div>
+        <label for="qc_title">Title</label>
+        <input id="qc_title" placeholder="e.g., Electric Keyboard" required>
+      </div>
+
+      <div style="margin-top:10px">
+        <label for="qc_desc">Description</label>
+        <textarea id="qc_desc" placeholder="Describe your item, what trades you’d consider, etc."></textarea>
+      </div>
+
+      <div class="formGrid" style="margin-top:10px">
+        <div>
+          <label for="qc_cat">Category</label>
+          <select id="qc_cat">
+            <option>Electronics</option><option>Home &amp; Garden</option><option>Sports</option>
+            <option>Clothing</option><option>Collectibles</option><option>Vehicles</option><option selected>Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="qc_cond">Condition</label>
+          <select id="qc_cond">
+            <option>Like New</option><option selected>Good</option><option>Fair</option><option>Needs Work</option>
+          </select>
+        </div>
+      </div>
+
+      <label style="margin-top:12px;display:block">Add Images (optional)</label>
+      <div class="uploader">
+        <div class="fakeInput"><span id="qc_fileName">No files chosen</span></div>
+        <button class="fakeBtn" type="button" id="qc_pickBtn">Choose files</button>
+        <input id="qc_files" type="file" accept="image/*" multiple style="display:none">
+      </div>
+      <div id="qc_previewGrid" class="previewGrid"></div>
+    </div>
+  `;
+
+  foot.innerHTML = `
+    <button class="btn outline" id="cancelCreate">Cancel</button>
+    <button class="btn primary" id="createAndOffer" style="color:#fff">Create &amp; Send Offer</button>
+  `;
+  document.getElementById('cancelCreate').onclick = closeModal;
+  document.getElementById('createAndOffer').onclick = createItemThenOffer;
+
+  setupQCUploader();
+}
+
+async function createItemThenOffer(){
+  const me = ME; if(!me){ closeModal(); return; }
+
+  const { data: prof, error: pErr } = await sb.from('profiles')
+    .select('city,state,lat,lng,premium')
+    .eq('id', me)
+    .maybeSingle();
+
+  if(pErr || !prof){ alert('Could not read your profile.'); return; }
+  if(prof.lat==null || prof.lng==null){
+    alert('Please set your address on your Profile first (coordinates required).');
+    location.href='profile.html';
+    return;
+  }
+
+  const title = document.getElementById('qc_title').value.trim();
+  const desc  = document.getElementById('qc_desc').value.trim();
+  const cat   = document.getElementById('qc_cat').value;
+  const cond  = document.getElementById('qc_cond').value;
+  const files = Array.from(document.getElementById('qc_files').files||[]);
+  if(!title){ alert('Please add a title.'); return; }
+
+  const ins = await sb.from('items').insert({
+    title, desc, cat, cond,
+    city: prof.city, state: prof.state, lat: prof.lat, lng: prof.lng,
+    owner: me, status: 'active'
+  }).select('id').single();
+
+  if(ins.error){ alert('Could not create the item.'); return; }
+  const newId = ins.data.id;
+
+  let firstUrl = null;
+  for(const f of files){
+    const path = `items/${newId}/${Date.now()}_${sanitize(f.name)}`;
+    const up = await sb.storage.from('item-images').upload(path, f, { upsert:false });
+    if(!up.error){
+      const pub = sb.storage.from('item-images').getPublicUrl(path).data.publicUrl;
+      if(!firstUrl) firstUrl = pub;
+    }
+  }
+  if(firstUrl){
+    await sb.from('items').update({ image_url:firstUrl }).eq('id', newId);
+  }
+
+  await sendOfferWithItemId(newId);
+}
+
+async function sendOfferWithItemId(myItemId){
+  const me = ME; if(!me){ return; }
+  const ok = confirm(`Send trade request offering your item for “${ITEM.title}”?`);
+  if(!ok) return;
+
+  const { error } = await sb.from('offers').insert({
+    from_user: me,
+    to_user: SELLER_ID,
+    item_id: ITEM.id,
+    offered_item_ids: [myItemId],
+    status: 'pending'
+  });
+  if(error){ alert('Could not send offer.'); return; }
+
+  closeModal();
+  alert('Offer sent! You can manage it on the Offers page.');
+  location.href = 'offers.html';
+}
+
+/* ---------- INIT ---------- */
+document.addEventListener('DOMContentLoaded', async ()=>{
+  await headerAuth();
+  await loadItem();
+  document.getElementById('contactBtn').addEventListener('click', contactOwner);
+  document.getElementById('requestBtn').addEventListener('click', requestTrade);
+  document.getElementById('closeChooser').addEventListener('click', closeModal);
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">
+      <img src="logo.png" alt="Barter Green logo" class="logo">
+      <img src="name.png" alt="Barter Green" class="wordmark" width="1000" height="200" decoding="async">
+    </div>
+    <div class="links" id="navLinks">
+      <a class="chip" href="index.html">Home</a>
+      <a class="chip" href="shop.html">Shop</a>
+      <a class="chip" href="profile.html">Profile</a>
+      <a class="chip" href="offers.html">Offers</a>
+      <a class="chip" href="chats.html">Chats</a>
+      <a class="btn primary" href="list-item.html" style="color:#fff">List an Item</a>
+      <a class="btn outline" id="loginBtn" href="login.html">Log in</a>
+      <a class="btn primary" id="signupBtn" href="signup.html" style="color:#fff">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="card">
+    <div class="grid">
+      <!-- Images -->
+      <div>
+        <div class="mainImageWrap">
+          <img id="mainImg" alt="Item image">
+        </div>
+        <div id="thumbRow" class="thumbRow"></div>
+      </div>
+
+      <!-- Details -->
+      <div>
+        <h1 id="title">Loading…</h1>
+        <div class="meta2" id="meta"></div>
+        <p id="desc" class="small" style="margin-top:8px"></p>
+
+        <!-- Seller line -->
+        <p class="small"><strong>Seller:</strong> <span id="sellerName">Member</span></p>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn primary" id="requestBtn" style="color:#fff">Request Trade</button>
+          <button class="btn outline" id="contactBtn">Contact</button>
+          <button class="btn outline" id="editBtn" style="display:none">Edit Item</button>
+        </div>
+        <p class="small" style="margin-top:10px">City only is shown until a trade is finalized.</p>
+        <div id="err" class="error" style="margin-top:8px; display:none;"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Trade chooser modal -->
+<div id="tradeModal" class="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="tradeTitle">
+  <div class="modal">
+    <div class="modalHead">
+      <div id="tradeTitle">Choose what to offer</div>
+      <button id="closeChooser" class="btn outline">Close</button>
+    </div>
+    <div id="chooserBody" class="modalBody"></div>
+    <div id="chooserFoot" class="modalFoot"></div>
+  </div>
+</div>
+</body>
+</html>

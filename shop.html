@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Barter Green — Shop</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+
+<style>
+:root{ --ink:#0e2016; --bg:#f3fbff; --surface:#ffffff; --edge:#d9ecf2; --accent:#2E8F2E; --accent-d:#1F7621; --shadow:0 6px 24px rgba(0,0,0,.06);}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif;line-height:1.5}
+a{color:var(--accent);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+header{height:64px;background:var(--surface);border-bottom:1px solid var(--edge);box-shadow:var(--shadow);position:sticky;top:0;z-index:10}
+.nav{max-width:1200px;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+.brand .wordmark{height:32px;width:auto;display:block}
+@media (max-width:480px){.brand .wordmark{height:28px}}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav .links a{font-weight:700}
+.chip{padding:8px 12px;border-radius:8px;color:var(--accent)}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;font-weight:600;transition:.18s}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-d)}
+.btn.outline{background:#fff;color:var(--accent)} .btn.outline:hover{background:#ebf8ef}
+.container{max-width:1200px;margin:0 auto;padding:40px 20px}
+.card{background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);padding:20px}
+h1{margin:0 0 10px;font-family:Montserrat,Inter;font-weight:800}
+.controls{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px}
+@media(max-width:980px){.controls{grid-template-columns:1fr 1fr}}
+input{width:100%;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;font:500 16px/1.35 Inter}
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}
+@media(max-width:1000px){.gallery{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.gallery{grid-template-columns:1fr}}
+.cardLink{display:block;border:1px solid var(--edge);border-radius:14px;overflow:hidden;background:#fff}
+.cardLink .img{height:160px;background:#ecf9f0 center/cover no-repeat;border-bottom:1px solid var(--edge)}
+.cardLink .meta{padding:10px 12px}
+.meta2{color:var(--accent);font-size:13px}
+.hint{font-size:13px;color:#1a7a3b}
+.bad{font-size:14px;color:#7a1a1a}
+.subtle{font-size:13px;color:#2E8F2E;margin-top:6px}
+</style>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script>
+/* ---------- Supabase ---------- */
+const sb = supabase.createClient(
+ "https://cldlhsgfrwozpdpecozl.supabase.co",
+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsZGxoc2dmcndvenBkcGVjb3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzk2ODgsImV4cCI6MjA3Njc1NTY4OH0.u30JeD7hIbNg-3QPmkEuqSH9GLyZOLMOA8uY0BgFv0w"
+);
+
+/* ---------- Mapbox (geocoding) ---------- */
+const MAPBOX_TOKEN = "pk.eyJ1IjoiaWFuY2hpcHBlYXV4IiwiYSI6ImNtZjh4c2ludzE3bTgybHBuMW9zZDJlbGUifQ.6PJwhatW5qbIjERKw9utkQ";
+
+/* ---------- State ---------- */
+let ME=null;
+const RADIUS_MILES = 30;
+let ORIGIN = null; // {lat, lng, label}
+
+/* ---------- Utils ---------- */
+const getParam = (k)=> new URLSearchParams(location.search).get(k)||"";
+function milesBetween(lat1, lon1, lat2, lon2){
+  const toRad = d=>d*Math.PI/180;
+  const R = 3958.7613; // miles
+  const dLat = toRad(lat2-lat1), dLon = toRad(lon2-lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R * (2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+}
+function fmtMiles(m){ return `${Math.round(m)} mi`; }
+
+/* Resolve cover from storage if items.image_url empty */
+async function resolveCoverUrl(it){
+  if(it.image_url) return it.image_url;
+  try{
+    const { data:list } = await sb.storage.from('item-images').list(`items/${it.id}/`, { limit: 1, sortBy: { column:'name', order:'asc' } });
+    if(list && list.length){
+      const key = `items/${it.id}/${list[0].name}`;
+      const url = sb.storage.from('item-images').getPublicUrl(key).data.publicUrl;
+      sb.from('items').update({ image_url:url }).eq('id', it.id).eq('owner', it.owner).then(()=>{}).catch(()=>{});
+      return url;
+    }
+  }catch(_){}
+  return '';
+}
+
+/* Header auth */
+async function renderHeaderAuth(){
+  const {data:{session}}=await sb.auth.getSession();
+  ME=session?.user?.id||null;
+  const nav=document.getElementById('navLinks');
+  if(session){
+    document.getElementById('loginBtn')?.remove();
+    document.getElementById('signupBtn')?.remove();
+    const who=document.createElement('span'); who.className='chip'; who.textContent=`Hi, ${session.user.email.split("@")[0]}`;
+    const out=document.createElement('a'); out.className='btn outline'; out.textContent='Log out';
+    out.onclick=async(e)=>{e.preventDefault(); await sb.auth.signOut(); location.reload();};
+    nav.appendChild(who); nav.appendChild(out);
+  }
+}
+
+/* ---------- Geocoding ---------- */
+async function geocodeCityState(city, state){
+  const q=encodeURIComponent([city,state,'USA'].filter(Boolean).join(', '));
+  const url=`https://api.mapbox.com/geocoding/v5/mapbox.places/${q}.json?limit=1&types=place,region&country=us&access_token=${MAPBOX_TOKEN}`;
+  try{
+    const r=await fetch(url); const j=await r.json();
+    const f=j.features && j.features[0];
+    if(!f) return null;
+    return { lat:f.center[1], lng:f.center[0], label:f.place_name };
+  }catch{ return null; }
+}
+
+/* ---------- Origin precedence (UPDATED) ----------
+   1) Typed city/state inputs (explicit user search)
+   2) URL params (?city&state)
+   3) Logged-in user's profile coordinates
+---------------------------------------------------*/
+async function determineOrigin(){
+  // 1) Inputs FIRST (new request overrides)
+  const inCity=document.getElementById('city').value.trim();
+  const inState=document.getElementById('state').value.trim();
+  if(inCity || inState){
+    const g=await geocodeCityState(inCity, inState);
+    if(g) return g;
+  }
+
+  // 2) URL params
+  const urlCity=getParam('city'); const urlState=getParam('state');
+  if(urlCity || urlState){
+    const g=await geocodeCityState(urlCity, urlState);
+    if(g) return g;
+  }
+
+  // 3) Profile fallback
+  if(ME){
+    const {data:p}=await sb.from('profiles').select('city,state,lat,lng').eq('id',ME).maybeSingle();
+    if(p && p.lat!=null && p.lng!=null){
+      return { lat:p.lat, lng:p.lng, label:[p.city,p.state].filter(Boolean).join(', ') };
+    }
+  }
+
+  return null;
+}
+
+/* ---------- Data & render ---------- */
+async function loadItems(){
+  const qTxt = document.getElementById('q').value.trim().toLowerCase();
+
+  ORIGIN = await determineOrigin();
+  const originNote = document.getElementById('originNote');
+  if(!ORIGIN){
+    originNote.innerHTML = `<span class="bad">Set a location (Profile or the search fields) to see local items within ${RADIUS_MILES} miles.</span>`;
+  }else{
+    originNote.textContent = `Showing items within ${RADIUS_MILES} miles of ${ORIGIN.label || 'your location'}.`;
+  }
+
+  let {data, error} = await sb.from('items')
+    .select('id,title,cat,cond,city,state,image_url,status,owner,lat,lng')
+    .eq('status','active')
+    .order('id',{ascending:false})
+    .limit(300);
+  if(error){ console.error(error); return; }
+
+  data = (data||[]).filter(it=>{
+    if(ME && it.owner===ME) return false;
+    const inQ = qTxt
+      ? ((it.title||"").toLowerCase().includes(qTxt)
+        || (it.cat||"").toLowerCase().includes(qTxt)
+        || (it.cond||"").toLowerCase().includes(qTxt))
+      : true;
+    if(!inQ) return false;
+
+    if(ORIGIN){
+      if(it.lat==null || it.lng==null) return false;
+      const d = milesBetween(ORIGIN.lat, ORIGIN.lng, it.lat, it.lng);
+      return d <= RADIUS_MILES;
+    }
+    return true;
+  });
+
+  const g=document.getElementById('gallery'); g.innerHTML='';
+  if(data.length===0){
+    g.innerHTML = `<p class="hint">No local items matched. Try adjusting your location or keywords.</p>`;
+    return;
+  }
+
+  for(const it of data){
+    const a=document.createElement('a'); a.href='item.html?id='+it.id; a.className='cardLink';
+    let distanceStr = '';
+    if(ORIGIN && it.lat!=null && it.lng!=null){
+      const d = milesBetween(ORIGIN.lat, ORIGIN.lng, it.lat, it.lng);
+      distanceStr = ` • ${fmtMiles(d)}`;
+    }
+    a.innerHTML=`<div class="img"></div>
+      <div class="meta">
+        <div style="font-weight:600">${it.title}</div>
+        <div class="meta2">${it.cat||"—"} • ${it.city||""}${distanceStr}</div>
+      </div>`;
+    g.appendChild(a);
+
+    const imgDiv = a.querySelector('.img');
+    const url = it.image_url || await resolveCoverUrl(it);
+    if(url) imgDiv.style.backgroundImage = `url('${url}')`;
+  }
+}
+
+/* Apply URL city/state into inputs initially */
+function applyFromURL(){
+  document.getElementById('city').value  = getParam('city');
+  document.getElementById('state').value = getParam('state');
+}
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  await renderHeaderAuth();
+  applyFromURL();
+  await loadItems();
+
+  // Re-filter as user types or clicks Search
+  document.getElementById('q').addEventListener('input', ()=>loadItems());
+  ['city','state'].forEach(id=>{
+    document.getElementById(id).addEventListener('input', ()=>loadItems());
+    document.getElementById(id).addEventListener('change', ()=>loadItems());
+  });
+  document.getElementById('searchBtn').addEventListener('click', ()=>loadItems());
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand"><img src="logo.png" alt="Barter Green logo" class="logo"><img src="name.png" alt="Barter Green" class="wordmark" width="1000" height="200" decoding="async"></div>
+    <div class="links" id="navLinks">
+      <a class="chip" href="index.html">Home</a>
+      <a class="chip" href="shop.html">Shop</a>
+      <a class="chip" href="profile.html">Profile</a>
+      <a class="chip" href="offers.html">Offers</a>
+      <a class="chip" href="chats.html">Chats</a>
+      <a class="btn primary" href="list-item.html" style="color:#fff">List an Item</a>
+      <a class="btn outline" id="loginBtn" href="login.html">Log in</a>
+      <a class="btn primary" id="signupBtn" href="signup.html" style="color:#fff">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="card">
+    <h1>Shop local barters</h1>
+    <div class="controls" style="margin-top:8px">
+      <input id="q" placeholder="Search by keyword (e.g., bike, laptop, sofa)">
+      <input id="city" placeholder="City">
+      <input id="state" placeholder="State/Province">
+      <button id="searchBtn" class="btn primary">Search</button>
+    </div>
+    <div id="originNote" class="subtle"></div>
+    <div id="gallery" class="gallery"></div>
+  </div>
+</main>
+</body>
+</html>

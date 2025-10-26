@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Barter Green — Sign up</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --ink:#0e2016; --bg:#f3fbff; --surface:#ffffff; --edge:#d9ecf2;
+  --accent:#2E8F2E; --accent-d:#1F7621; --shadow:0 6px 24px rgba(0,0,0,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif;line-height:1.5}
+a{color:var(--accent);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+
+/* Header: match index (wordmark + bold links) */
+header{height:64px;background:var(--surface);border-bottom:1px solid var(--edge);box-shadow:var(--shadow);position:sticky;top:0;z-index:10}
+.nav{max-width:1200px;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+.brand .wordmark{height:32px;width:auto;display:block}
+@media (max-width:480px){.brand .wordmark{height:28px}}
+.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav .links a{font-weight:700}
+.chip{padding:8px 12px;border-radius:8px;color:var(--accent)}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--accent);cursor:pointer;font-weight:600;transition:.18s}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:var(--accent-d)}
+.btn.outline{background:#fff;color:var(--accent)} .btn.outline:hover{background:#ebf8ef}
+
+/* Page */
+.container{max-width:1200px;margin:0 auto;padding:40px 20px}
+.card{max-width:760px;margin:0 auto;background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:var(--shadow);padding:24px}
+h1{margin:0 0 10px;font-family:Montserrat,Inter;font-weight:800}
+.grid{display:grid;gap:12px;grid-template-columns:1fr 1fr} @media(max-width:900px){.grid{grid-template-columns:1fr}}
+label{display:block;margin:10px 0 6px}
+input{width:100%;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;font:500 16px/1.35 Inter;color:#111}
+.actions{display:flex;gap:10px;align-items:center;justify-content:flex-start;margin-top:14px}
+.note{font-size:14px;color:#1a7a3b;margin-top:10px}
+.err{color:#8b0000;font-size:14px;margin-top:8px}
+
+/* Suggestions dropdown */
+.suggest-wrap{position:relative}
+.suggest{position:absolute;z-index:20;left:0;right:0;top:100%;background:#fff;border:1px solid var(--edge);border-radius:10px;margin-top:6px;box-shadow:var(--shadow);max-height:280px;overflow:auto;display:none}
+.suggest.show{display:block}
+.suggest-item{padding:12px 14px;cursor:pointer}
+.suggest-item:hover{background:#f1faf4}
+.suggest-empty{padding:10px 14px;color:#567a5f;font-size:14px}
+</style>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.43.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient(
+ "https://cldlhsgfrwozpdpecozl.supabase.co",
+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsZGxoc2dmcndvenBkcGVjb3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNzk2ODgsImV4cCI6MjA3Njc1NTY4OH0.u30JeD7hIbNg-3QPmkEuqSH9GLyZOLMOA8uY0BgFv0w"
+);
+
+/* ---------- Header auth ---------- */
+async function renderHeaderAuth(){
+  const {data:{session}}=await sb.auth.getSession();
+  const nav=document.getElementById('navLinks');
+  if(session){
+    document.getElementById('loginBtn')?.remove();
+    document.getElementById('signupBtn')?.remove();
+    const who=document.createElement('span'); who.className='chip'; who.textContent=`Hi, ${session.user.email.split("@")[0]}`;
+    const out=document.createElement('a'); out.className='btn outline'; out.textContent='Log out';
+    out.onclick=async(e)=>{e.preventDefault();await sb.auth.signOut();location.href='index.html';};
+    nav.appendChild(who); nav.appendChild(out);
+  }
+}
+
+/* ---------- Mapbox Places (US-only) ---------- */
+const MAPBOX_TOKEN = "pk.eyJ1IjoiaWFuY2hpcHBlYXV4IiwiYSI6ImNtZjh4c2ludzE3bTgybHBuMW9zZDJlbGUifQ.6PJwhatW5qbIjERKw9utkQ";
+let biasLngLat=null; // [lng,lat] proximity bias
+
+function debounce(fn, ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), ms); }; }
+
+async function geocodeCityStateBias(){
+  const city=document.getElementById('city').value.trim();
+  const state=document.getElementById('state').value.trim();
+  if(!city && !state){ biasLngLat=null; return; }
+  const q=encodeURIComponent([city,state,'USA'].filter(Boolean).join(', '));
+  const url=`https://api.mapbox.com/geocoding/v5/mapbox.places/${q}.json?limit=1&types=place,region&country=us&access_token=${MAPBOX_TOKEN}`;
+  try{
+    const r=await fetch(url); const j=await r.json();
+    if(j.features && j.features[0]) biasLngLat=j.features[0].center;
+  }catch{}
+}
+
+function featureToAddress(f){
+  const num = f.address || (f.properties && f.properties.address) || '';
+  const street = f.text || (f.properties && f.properties.street) || '';
+  const line1 = [num, street].filter(Boolean).join(' ');
+  let city='', state='';
+  (f.context||[]).forEach(c=>{
+    if(c.id.startsWith('place')) city = city || c.text;
+    if(c.id.startsWith('locality') && !city) city = c.text;
+    if(c.id.startsWith('region')){
+      state = (c.short_code||'').replace('US-','').toUpperCase() || c.text;
+    }
+  });
+  return { line1, city, state, lat:f.center?.[1], lng:f.center?.[0], full:f.place_name };
+}
+
+async function searchAddresses(q){
+  const enc=encodeURIComponent(q);
+  let url=`https://api.mapbox.com/geocoding/v5/mapbox.places/${enc}.json?autocomplete=true&types=address&country=us&limit=8&access_token=${MAPBOX_TOKEN}`;
+  if(biasLngLat) url += `&proximity=${biasLngLat[0]},${biasLngLat[1]}`;
+  const r=await fetch(url); return r.json();
+}
+
+function attachMapboxAutocomplete(){
+  const wrap=document.querySelector('.suggest-wrap');
+  const input=document.getElementById('address');
+  const list=document.getElementById('suggest');
+
+  const render=(items)=>{
+    list.innerHTML='';
+    if(!items.length){ list.innerHTML='<div class="suggest-empty">No matching addresses</div>'; }
+    else {
+      items.forEach(f=>{
+        const div=document.createElement('div'); div.className='suggest-item';
+        div.textContent=f.place_name;
+        div.addEventListener('click', ()=> selectFeature(f));
+        list.appendChild(div);
+      });
+    }
+    list.classList.add('show');
+  };
+
+  const selectFeature=(f)=>{
+    const a=featureToAddress(f);
+    input.value = a.line1 || a.full || '';
+    document.getElementById('city').value  = a.city  || '';
+    document.getElementById('state').value = a.state || '';
+    document.getElementById('lat').value   = a.lat   ?? '';
+    document.getElementById('lng').value   = a.lng   ?? '';
+    list.classList.remove('show');
+  };
+
+  const onInput=debounce(async ()=>{
+    const q=input.value.trim();
+    if(!q){ list.classList.remove('show'); return; }
+    await geocodeCityStateBias();
+    try{
+      const j=await searchAddresses(q);
+      render((j.features||[]));
+    }catch{
+      render([]);
+    }
+  }, 250);
+
+  input.addEventListener('input', onInput);
+  input.addEventListener('focus', onInput);
+  document.addEventListener('click', (e)=>{ if(!wrap.contains(e.target)) list.classList.remove('show'); });
+
+  // Re-bias when city/state change
+  document.getElementById('city').addEventListener('input', debounce(geocodeCityStateBias,250));
+  document.getElementById('state').addEventListener('input', debounce(geocodeCityStateBias,250));
+}
+
+async function geocodeFallbackIfNeeded(){
+  const address=document.getElementById('address').value.trim();
+  let city=document.getElementById('city').value.trim();
+  let state=document.getElementById('state').value.trim();
+  const lat=document.getElementById('lat').value;
+  const lng=document.getElementById('lng').value;
+  if(address && (!lat || !lng)){
+    const q=encodeURIComponent([address,city,state,'USA'].filter(Boolean).join(', '));
+    const url=`https://api.mapbox.com/geocoding/v5/mapbox.places/${q}.json?limit=1&types=address&country=us&access_token=${MAPBOX_TOKEN}`;
+    try{
+      const r=await fetch(url); const j=await r.json();
+      if(j.features && j.features[0]){
+        const a=featureToAddress(j.features[0]);
+        document.getElementById('lat').value=a.lat??'';
+        document.getElementById('lng').value=a.lng??'';
+        if(!city)  document.getElementById('city').value=a.city||'';
+        if(!state) document.getElementById('state').value=a.state||'';
+      }
+    }catch{}
+  }
+}
+
+/* ---------- Signup submit ---------- */
+async function doSignup(e){
+  e.preventDefault();
+  const msg=document.getElementById('msg'); msg.textContent='';
+
+  const email=document.getElementById('email').value.trim();
+  const password=document.getElementById('password').value;
+  const name=document.getElementById('name').value.trim();
+  const address=document.getElementById('address').value.trim();
+
+  await geocodeFallbackIfNeeded();
+
+  const city=document.getElementById('city').value.trim();
+  const state=document.getElementById('state').value.trim();
+  const latStr=document.getElementById('lat').value;
+  const lngStr=document.getElementById('lng').value;
+
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if(error){ msg.textContent=error.message||'Could not create account.'; return; }
+
+  const userId=data.user?.id;
+  if(userId){
+    await sb.from('profiles').upsert({
+      id:userId, email, name, address, city, state,
+      lat: latStr?Number(latStr):null,
+      lng: lngStr?Number(lngStr):null
+    });
+  }
+  location.href='profile.html';
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  renderHeaderAuth();
+  attachMapboxAutocomplete();
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">
+      <img src="logo.png" alt="Barter Green logo" class="logo">
+      <img src="name.png" alt="Barter Green" class="wordmark" width="1000" height="200" decoding="async">
+    </div>
+    <div class="links" id="navLinks">
+      <a class="chip" href="index.html">Home</a>
+      <a class="chip" href="shop.html">Shop</a>
+      <a class="chip" href="profile.html">Profile</a>
+      <a class="chip" href="offers.html">Offers</a>
+      <a class="chip" href="chats.html">Chats</a>
+      <a class="btn primary" href="list-item.html" style="color:#fff">List an Item</a>
+      <a class="btn outline" id="loginBtn" href="login.html">Log in</a>
+      <a class="btn primary" id="signupBtn" href="signup.html" style="color:#fff">Sign up</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="card">
+    <h1>Create your account</h1>
+
+    <form onsubmit="doSignup(event)">
+      <div class="grid">
+        <div><label for="name">Full name</label><input id="name" placeholder="Your name" required></div>
+        <div><label for="email">Email</label><input id="email" type="email" placeholder="you@example.com" required></div>
+        <div><label for="password">Password</label><input id="password" type="password" placeholder="••••••••" required></div>
+        <div></div>
+      </div>
+
+      <h3 style="margin:14px 0 6px;font-weight:700">Location (private until a trade is finalized)</h3>
+      <div class="grid">
+        <div style="grid-column:1/-1">
+          <label for="address">Street address (USA)</label>
+          <div class="suggest-wrap">
+            <input id="address" placeholder="Start typing your address…" autocomplete="off">
+            <div id="suggest" class="suggest"></div>
+          </div>
+          <input type="hidden" id="lat"><input type="hidden" id="lng">
+        </div>
+        <div>
+          <label for="city">City</label>
+          <input id="city" placeholder="City">
+        </div>
+        <div>
+          <label for="state">State</label>
+          <input id="state" placeholder="State (e.g., TN)">
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" type="submit" style="color:#fff">Create account</button>
+        <a class="btn outline" href="login.html">I already have an account</a>
+      </div>
+      <div id="msg" class="err"></div>
+    </form>
+
+    <p class="note">Exact address is never shown publicly. We use it only to compute nearby trades.</p>
+  </div>
+</main>
+</body>
+</html>
